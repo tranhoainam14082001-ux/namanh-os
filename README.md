@@ -2,6 +2,8 @@
 
 Trợ lý AI chạy 24/24 trên máy hoặc VPS của bạn: nhiều "nhân viên AI", bộ nhớ riêng, chatbot trả lời khách trên Zalo và Messenger, việc định kỳ, kết nối Claude, ChatGPT, Gemini, DeepSeek…
 
+🌐 **Trang chủ:** https://tranhoainam14082001-ux.github.io/namanh-os/
+
 ![NAMANH.OS](namanh/namanh-dashboard.png)
 
 ## Cài đặt
