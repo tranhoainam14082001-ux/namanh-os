@@ -30,6 +30,8 @@ REQUIRED_FILES = [
     'namanh/tu-cap-nhat.ps1', 'namanh/tu-cap-nhat.sh',
     'namanh/cai-tu-cap-nhat.ps1', 'namanh/cai-tu-cap-nhat.sh',
     'namanh/ho_tro_cap_nhat.py', 'namanh/bat-tu-cap-nhat.ps1', 'namanh/bat-tu-cap-nhat.sh',
+    'namanh/namanh_license.py', 'namanh/namanh_license_ui.js',
+    'server/namanh_license.py', 'dashboard/namanh-license.js',
 ]
 
 SH_FILES = [
@@ -146,11 +148,13 @@ def main():
             '_AUTOSTART_NAME = "NAMANH.OS"',
             '@app.get("/health")',
             'cfgmod.session_cookie_name()',
+            'namanh_license.attach(app)',
         ]),
+        ('server/namanh_license.py', ['PUBLIC_KEY_HEX', '67856899999', 'NamanhLicenseMiddleware']),
         ('server/config.py', ['def session_cookie_name']),
         ('server/update_state.py', ['[:4]']),
         ('dashboard/i18n/index.js', ['Promise.resolve(GOC)']),
-        ('dashboard/index.html', ['NAMANH.OS']),
+        ('dashboard/index.html', ['NAMANH.OS', 'namanh-license.js']),
         ('stop-javis.ps1', ['Test-NamanhOwn', '$NamanhPort']),
         ('start-javis.vbs', ['NamanhPort', 'server/main.py']),
         ('open-javis.vbs', ['NamanhPort']),
