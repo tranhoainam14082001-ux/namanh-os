@@ -76,6 +76,22 @@ def main():
     patch('dashboard/i18n/index.js', 'var chon = luu ? Promise.resolve(luu) : _doan_tu_trinh_duyet();',
           'var chon = luu ? Promise.resolve(luu) : Promise.resolve(GOC);   // NAMANH.OS: mac dinh tieng Viet')
 
+    # 3c. Mac: bo cai cua tac gia (packaging/macos) -> cai NAMANH.OS tu kho cua ban vao ~/namanh.
+    # namanh/setup-mac/build-mac.py dong goi 2 file nay thanh NAMANH.OS-Mac.zip (GitHub Releases), va lenh
+    # mot dong cho Terminal chay thang bootstrap.sh: bash <(curl -fsSL .../packaging/macos/bootstrap.sh)
+    for rel in ('packaging/macos/bootstrap.sh', 'packaging/macos/launcher.sh'):
+        p = ROOT / rel
+        if not p.exists():
+            print('Canh bao: thieu', rel, '- bo cai Mac se dung ban cu'); continue
+        t = p.read_bytes().decode('utf-8')
+        t = t.replace('${JAVIS_HOME:-$HOME/JavisOS}', '${JAVIS_HOME:-$HOME/namanh}') \
+             .replace('${JAVIS_REPO:-https://git.javisos.com/javis-os.git}', '${JAVIS_REPO:-' + git_url + '}') \
+             .replace('JavisOS-macOS.zip', 'NAMANH.OS-Mac.zip').replace('~/JavisOS', '~/namanh') \
+             .replace('JAVIS OS', 'NAMANH.OS').replace('Javis', 'NAMANH.OS')
+        if '$HOME/namanh}' not in t or (rel.endswith('bootstrap.sh') and git_url not in t):
+            sys.exit(f'Khong doi duoc thu muc/kho trong {rel} (tac gia da doi code?) - can kiem tra lai build.py')
+        p.write_bytes(t.encode('utf-8'))
+
     # 3b. Chay song song voi Javis OS goc tren cung may (cong, ten tu khoi dong, khong tat nham nhau)
     r = subprocess.run([sys.executable, str(NM / 'song_song.py'), str(ROOT)], text=True, capture_output=True)
     print(r.stdout.strip())
