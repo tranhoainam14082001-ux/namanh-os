@@ -74,6 +74,9 @@ def main():
     add_line('install.ps1', "\n# NAMANH.OS: tu cap nhat moi dem\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1') }\n")
     add_line('install.sh', '\n# NAMANH.OS: tu cap nhat moi dem\n[ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true\n')
 
+    # 4b. LICENSE: giu nguyen dong ban quyen cua tac gia goc (dieu kien MIT), them dong cua chu NAMANH.OS ngay duoi
+    add_license_line(CFG.get('license_them', ''))
+
     # 5. README va so phien ban
     readme = (NM / 'README.md').read_text(encoding='utf-8').replace('{{OWNER}}', OWNER).replace('{{REPO}}', REPO)
     (ROOT / 'README.md').write_text(readme, encoding='utf-8')
@@ -100,6 +103,20 @@ def add_line(rel, text):
     if p.exists():
         t = p.read_text(encoding='utf-8')
         if 'NAMANH.OS: tu cap nhat' not in t: p.write_text(t.rstrip('\n') + '\n' + text, encoding='utf-8')
+
+
+def add_license_line(line):
+    p = ROOT / 'LICENSE'
+    line = line.strip()
+    if not line or not p.exists(): return
+    lines = p.read_text(encoding='utf-8').split('\n')
+    if line in (l.strip() for l in lines): return
+    idx = [i for i, l in enumerate(lines) if l.strip().lower().startswith('copyright')]
+    if not idx:
+        print('Canh bao: LICENSE khong co dong Copyright, khong them dong NAMANH.OS')
+        return
+    lines.insert(idx[-1] + 1, line)
+    p.write_text('\n'.join(lines), encoding='utf-8')
 
 
 if __name__ == '__main__':

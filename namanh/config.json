@@ -2,5 +2,6 @@
   "github_owner": "tranhoainam14082001-ux",
   "repo": "namanh-os",
   "branch": "main",
-  "upstream": "https://git.javisos.com/javis-os.git"
+  "upstream": "https://git.javisos.com/javis-os.git",
+  "license_them": "Copyright (c) 2026 Trần Hoài Nam (NAMANH.OS)"
 }
