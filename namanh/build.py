@@ -139,6 +139,15 @@ def main():
     print('NAMANH.OS', version, '(Javis OS', up_version + ')')
     if tmp: shutil.rmtree(tmp, ignore_errors=True)
 
+    # 6. Kiem thu tu dong: loi cu phap hoac lech lop va thi dung build, khong day ban hong len main
+    r = subprocess.run([sys.executable, str(NM / 'kiem_thu.py'), str(ROOT)], text=True, capture_output=True)
+    if r.stdout.strip():
+        print(r.stdout.strip())
+    if r.returncode != 0:
+        if r.stderr.strip():
+            print(r.stderr.strip())
+        sys.exit('kiem_thu.py that bai - dung build de khong day ban loi len main')
+
 
 def patch(rel, old, new):
     p = ROOT / rel
@@ -150,9 +159,18 @@ def patch(rel, old, new):
 
 def add_line(rel, text, marker='NAMANH.OS: tu cap nhat'):
     p = ROOT / rel
-    if p.exists():
-        t = p.read_text(encoding='utf-8')
-        if marker not in t: p.write_text(t.rstrip('\n') + '\n' + text, encoding='utf-8')
+    if not p.exists():
+        return
+    raw = p.read_bytes()
+    t = raw.decode('utf-8')
+    if marker in t:
+        return
+    # Giu LF cho script .sh khi build.py chay tren Windows; giu CRLF neu file goc la CRLF
+    win = (not rel.endswith('.sh')) and (b'\r\n' in raw)
+    out = t.replace('\r\n', '\n').rstrip('\n') + '\n' + text.replace('\r\n', '\n')
+    if win:
+        out = out.replace('\n', '\r\n')
+    p.write_bytes(out.encode('utf-8'))
 
 
 def add_license_line(line):
