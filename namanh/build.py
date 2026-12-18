@@ -70,6 +70,12 @@ def main():
     if t2 == t: sys.exit('Khong sua duoc server/update_state.py (tac gia da doi code?) - can kiem tra lai build.py')
     us.write_text(t2, encoding='utf-8')
 
+    # 3a. NAMANH.OS cho nguoi Viet: chua ai chon ngon ngu thi TIENG VIET, khong theo ngon ngu trinh duyet
+    # (Edge/Chrome o VN hay de tieng Anh -> trang dang nhap va man hinh cai dat dau tien hien tieng Anh).
+    # Doi ngon ngu trong Cai dat van duoc, lua chon luu tren may nhu cu.
+    patch('dashboard/i18n/index.js', 'var chon = luu ? Promise.resolve(luu) : _doan_tu_trinh_duyet();',
+          'var chon = luu ? Promise.resolve(luu) : Promise.resolve(GOC);   // NAMANH.OS: mac dinh tieng Viet')
+
     # 3b. Chay song song voi Javis OS goc tren cung may (cong, ten tu khoi dong, khong tat nham nhau)
     r = subprocess.run([sys.executable, str(NM / 'song_song.py'), str(ROOT)], text=True, capture_output=True)
     print(r.stdout.strip())
