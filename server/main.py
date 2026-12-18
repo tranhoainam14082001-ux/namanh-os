@@ -514,7 +514,7 @@ async def _auth_guard(request: Request, call_next):
                   # khi đúng tiền tố, để request thường không phải đi tra danh sách plugin.
                   or ((path.startswith("/ext/") or path.startswith("/.well-known/"))
                       and plugins_host.http_cong_khai(path, request.method)))
-        _session_user = cfgmod.session_user(request.cookies.get("javis_session", ""))
+        _session_user = cfgmod.session_user(request.cookies.get(cfgmod.session_cookie_name(), ""))
         if _session_user:
             # Also on a public path: a signed-in browser is still that account there.
             identity.put(request, identity.user(_session_user, "session"))
@@ -555,10 +555,10 @@ async def _auth_guard(request: Request, call_next):
         if not public and _session_user:
             try:
                 # "last active" in the device list of Account > Security
-                cfgmod.touch_session(request.cookies.get("javis_session", ""), security_log.client_ip(request))
+                cfgmod.touch_session(request.cookies.get(cfgmod.session_cookie_name(), ""), security_log.client_ip(request))
                 # Sliding expiry: a session in use stays alive (see renew_session in config.py).
-                if cfgmod.renew_session(request.cookies.get("javis_session", "")):
-                    renewed = request.cookies.get("javis_session", "")
+                if cfgmod.renew_session(request.cookies.get(cfgmod.session_cookie_name(), "")):
+                    renewed = request.cookies.get(cfgmod.session_cookie_name(), "")
             except Exception:  # noqa: BLE001
                 pass
     # For the code this request runs, which has no `request` at hand: the stores record who made a row from it
@@ -2088,7 +2088,7 @@ def _session_cookie(resp, token, request=None, remember=True):
                 secure = True
         except Exception:
             pass
-    resp.set_cookie("javis_session", token, httponly=True, samesite="lax",
+    resp.set_cookie(cfgmod.session_cookie_name(), token, httponly=True, samesite="lax",
                     secure=secure, max_age=(30 * 86400 if remember else None), path="/")
     return resp
 
@@ -2129,7 +2129,7 @@ async def auth_status(request: Request):
         cfg = cfgmod.read_settings()
     enabled = cfgmod.auth_enabled(cfg)
     require = cfgmod.require_login() or _network_request(request)
-    has_session = cfgmod.valid_session(request.cookies.get("javis_session", ""))
+    has_session = cfgmod.valid_session(request.cookies.get(cfgmod.session_cookie_name(), ""))
     # authed: có session thật; HOẶC bản local không bắt buộc login + chưa đặt mật khẩu (giữ UX cũ).
     authed = (enabled and has_session) or (not enabled and not require)
     # What only the owner needs (the wizard's step, the 2FA recovery codes left) goes to the owner's browser only. Another
@@ -2166,7 +2166,7 @@ async def auth_status(request: Request):
 def _status_user(request, authed) -> str:
     if not authed:
         return ""
-    return cfgmod.session_user(request.cookies.get("javis_session", "")) or identity.OWNER_ID
+    return cfgmod.session_user(request.cookies.get(cfgmod.session_cookie_name(), "")) or identity.OWNER_ID
 
 
 def _status_username(request, cfg, authed) -> str:
@@ -2412,7 +2412,7 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
 # /auth/tokens: cho token đổi được cách đăng nhập thì một token rò ra là kẻ cầm nó tự gắn 2FA
 # của mình vào rồi khoá chính chủ ra ngoài.
 def _doi_phien_that(request: Request):
-    if cfgmod.gate_active() and not cfgmod.valid_session(request.cookies.get("javis_session", "")):
+    if cfgmod.gate_active() and not cfgmod.valid_session(request.cookies.get(cfgmod.session_cookie_name(), "")):
         return JSONResponse({"ok": False, "error": localefmt.chu("Thao tác này phải đăng nhập bằng trình duyệt.", "This action requires signing in from a browser.")},
                             status_code=403)
     return None
@@ -2577,7 +2577,7 @@ async def auth_password(request: Request, current_password: str = Form(""),
     # 30 ngày, và việc đổi coi như không có tác dụng.
     # The new session keeps this device's "Keep me signed in" choice: changing the password on a borrowed device must
     # not turn its sign-in into a 30-day one.
-    keep = cfgmod.session_remembered(request.cookies.get("javis_session", ""))
+    keep = cfgmod.session_remembered(request.cookies.get(cfgmod.session_cookie_name(), ""))
     cfgmod.clear_sessions(user=identity.OWNER_ID)   # the owner's devices; other accounts have their own passwords
     return _session_cookie(JSONResponse({"ok": True, "username": a.get("username", "")}),
                            cfgmod.new_session(*security_log.request_meta(request), remember=keep), request,
@@ -2598,7 +2598,7 @@ async def auth_tokens_create(request: Request, name: str = Form(""), scope: str 
     Thiếu rào này thì một token rò ra là kẻ cầm nó tự cấp thêm token vĩnh viễn cho mình, và
     thu hồi cái đã rò cũng vô nghĩa.
     """
-    if cfgmod.gate_active() and not cfgmod.valid_session(request.cookies.get("javis_session", "")):
+    if cfgmod.gate_active() and not cfgmod.valid_session(request.cookies.get(cfgmod.session_cookie_name(), "")):
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Tạo token phải đăng nhập bằng trình duyệt "
             "(không dùng token để tạo token).",
@@ -2622,7 +2622,7 @@ async def auth_tokens_revoke(request: Request, id: str = Form(...)):
 
 @app.post("/auth/logout")
 async def auth_logout(request: Request):
-    tok = request.cookies.get("javis_session", "")
+    tok = request.cookies.get(cfgmod.session_cookie_name(), "")
     # 0.187.0: this device stops receiving the account's notifications once it logs out.
     try:
         webpush.huy_theo_phien(_phien_bam(tok))
@@ -2632,7 +2632,7 @@ async def auth_logout(request: Request):
         _sec(request, "logout")
     cfgmod.drop_session(tok)
     resp = JSONResponse({"ok": True})
-    resp.delete_cookie("javis_session", path="/")
+    resp.delete_cookie(cfgmod.session_cookie_name(), path="/")
     return resp
 
 
@@ -2783,7 +2783,7 @@ async def auth_security(request: Request, limit: int = 100):
     if (loi := _doi_phien_that(request)) is not None:
         return loi
     cfg = cfgmod.read_settings()
-    tok = request.cookies.get("javis_session", "")
+    tok = request.cookies.get(cfgmod.session_cookie_name(), "")
     events = security_log.recent(max(1, min(int(limit or 100), 500)))
     last_ok = next((e for e in events if e.get("event") in ("login_ok", "login_new_network")), None)
     since = time.time() - 7 * 86400
@@ -2812,7 +2812,7 @@ async def auth_sessions_revoke(request: Request, id: str = Form(""), others: str
     No password needed: ending sessions only takes access away, it never hands any out."""
     if (loi := _doi_phien_that(request)) is not None:
         return loi
-    tok = request.cookies.get("javis_session", "")
+    tok = request.cookies.get(cfgmod.session_cookie_name(), "")
     if others:
         n = cfgmod.other_session_count(tok, user=_account_of(request))
         cfgmod.clear_sessions(keep=tok, user=_account_of(request))
@@ -9099,7 +9099,7 @@ packs_routes.register(app, packs_routes.PacksDeps(
     # local chưa đặt mật khẩu, mà cài một gói là chạy mã lạ trong tiến trình server. Và cố ý
     # KHÔNG nhận API token - token dành cho tự động hoá, còn "tự động cài gói" là thứ không
     # nên có đường tồn tại.
-    co_phien=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    co_phien=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     lam_moi_hub=lambda: (mcp_hub.invalidate_cache(), _write_codex_profile()),
     # Lambda chứ không truyền thẳng `_brain_root`: hàm đó định nghĩa ở phía DƯỚI trong
     # main.py, mà lời gọi register phải nằm đúng chỗ này để giữ thứ tự route. Lambda hoãn
@@ -9113,7 +9113,7 @@ packs_routes.register(app, packs_routes.PacksDeps(
 import routes.tools as tools_routes   # noqa: E402
 
 tools_routes.register(app, tools_routes.ToolsDeps(
-    co_phien=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    co_phien=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     lam_moi_hub=lambda: (mcp_hub.invalidate_cache(), _write_codex_profile()),
 ))
 
@@ -9160,7 +9160,7 @@ async def plugin_http(request: Request, slug: str, rest: str = ""):
     # Đường không công khai: đòi PHIÊN TRÌNH DUYỆT thật. Hàng rào phía trước đã cho token API
     # qua, nhưng một token rò ra không được mở trang cài đặt của plugin.
     if (not r["public"] and cfgmod.gate_active()
-            and not cfgmod.valid_session(request.cookies.get("javis_session", ""))):
+            and not cfgmod.valid_session(request.cookies.get(cfgmod.session_cookie_name(), ""))):
         return JSONResponse({"error": localefmt.chu("Trang này phải đăng nhập bằng trình duyệt.", "This page requires signing in from a browser.")}, status_code=401)
     return await _goi_plugin_http(request, lp, r["handler"], r["no_cookie"])
 
@@ -11172,7 +11172,7 @@ async def health(request: Request):
     # 2026-11-10: the probe is public (watchdog, uptime checks, the CLI). The two absolute paths, which usually give
     # away the OS user and the install folder, go only to the owner's signed-in session or to this machine itself.
     if (not cfgmod.gate_active() or _direct_local_request(request)
-            or cfgmod.session_user(request.cookies.get("javis_session", "")) == identity.OWNER_ID):
+            or cfgmod.session_user(request.cookies.get(cfgmod.session_cookie_name(), "")) == identity.OWNER_ID):
         out["claude_cli"] = cli or "NOT FOUND"
         out["cwd"] = CLAUDE_CWD
     return out
@@ -15054,7 +15054,7 @@ def _share_count_view(request: Request, ban) -> None:
         purpose = (request.headers.get("sec-purpose") or request.headers.get("purpose") or "").lower()
         if "prefetch" in purpose or share_stats.is_bot(ua):
             return
-        if cfgmod.gate_active() and cfgmod.valid_session(request.cookies.get("javis_session", "")):
+        if cfgmod.gate_active() and cfgmod.valid_session(request.cookies.get(cfgmod.session_cookie_name(), "")):
             return          # the owner checking their own link
         share_stats.record_view(ban["token"], share_stats.visitor_key(_share_visitor_ip(request), ua))
     except Exception as e:  # noqa: BLE001 - a counter must never break the page
@@ -19661,7 +19661,7 @@ import login_vault  # noqa: E402
 
 login_vault.register(app, login_vault.LoginVaultDeps(
     state_dir=lambda: cfgmod.STATE_DIR,
-    has_session=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    has_session=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     fetch=web_watch.fetch,
     forget_browser=browser_login.forget,
 ))
@@ -22920,7 +22920,7 @@ def _push_devices(user) -> list:
 async def push_subscribe(request: Request, payload: dict = Body(None)):
     p = payload or {}
     ok, err = webpush.dang_ky(p.get("subscription") or p, str(p.get("nhan") or ""),
-                              phien=_phien_bam(request.cookies.get("javis_session", "")))
+                              phien=_phien_bam(request.cookies.get(cfgmod.session_cookie_name(), "")))
     return {"ok": ok, "error": err, "subs": len(_push_devices(_account_of(request)))}
 
 
@@ -23957,7 +23957,7 @@ async def voice_live_ws(ws: WebSocket, session_id: str = Query(""), brain: str =
     When the call ends (the browser sends "stop" on every hang-up, silence and path change, so it is not a cancel), a
     handoff the main brain is still working on keeps running and posts its answer to the chat (issue 1315).
     """
-    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
+    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get(cfgmod.session_cookie_name(), "")):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -24723,7 +24723,7 @@ def _bao_lan_nhanh_bo_qua(vconf) -> bool:
 # ============================================
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
-    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
+    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get(cfgmod.session_cookie_name(), "")):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -24744,7 +24744,7 @@ async def websocket_endpoint(ws: WebSocket):
 def _socket_principal(ws) -> "identity.Principal":
     """The account behind a dashboard WebSocket: its sign-in session, or the owner on an install with no sign-in
     (web_security.WebSocketGuard lets only a local connection through there). Anything else is nobody."""
-    who = cfgmod.session_user(ws.cookies.get("javis_session", ""))
+    who = cfgmod.session_user(ws.cookies.get(cfgmod.session_cookie_name(), ""))
     if who:
         return identity.user(who, "session")
     return identity.NOBODY if cfgmod.gate_active() else identity.owner("local")
@@ -28794,7 +28794,7 @@ async def terminal_close(session: str = Form(...)):
 @app.websocket("/ws/terminal")
 async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Query("brain"),
                       cols: int = Query(80), rows: int = Query(24)):
-    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
+    if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get(cfgmod.session_cookie_name(), "")):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -42270,7 +42270,7 @@ def _after_plugin_install(brain: str) -> None:
 
 
 plugin_zip_routes.register(app, plugin_zip_routes.PluginZipDeps(
-    co_phien=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    co_phien=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     brain_root=lambda b: _brain_root(b),
     after_install=_after_plugin_install,
 ))
@@ -42468,7 +42468,7 @@ async def stop_resource_monitor():
 
 import routes.browser as browser_routes  # noqa: E402
 browser_routes.register(app, browser_routes.BrowserDeps(
-    has_session=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
+    has_session=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     brain_root=_brain_root, kept_files=_kept_files, state_dir=lambda: cfgmod.STATE_DIR,
     javis_port=lambda: int(os.getenv("JAVIS_PORT", "7777") or 7777)))
 

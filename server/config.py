@@ -1487,6 +1487,17 @@ def require_login():
     return host not in ("127.0.0.1", "localhost", "::1")
 
 
+def session_cookie_name() -> str:
+    """Session cookie name, per port (NAMANH.OS: namanh/song_song.py).
+
+    Browsers scope cookies by HOST, not by port: Javis OS (localhost:7777) and NAMANH.OS (localhost:7778) both set
+    "javis_session", so signing in to one signs the other out. Port 7777 (or no JAVIS_PORT) keeps the original
+    name; any other port gets a "_<port>" suffix so two copies on one machine stay signed in side by side.
+    """
+    digits = re.sub(r"\D", "", os.getenv("JAVIS_PORT", "") or "").lstrip("0")
+    return "javis_session" if digits in ("", "7777") else "javis_session_" + digits
+
+
 def gate_active():
     """Có cần kiểm tra session trước khi cho truy cập không (đã đặt mật khẩu HOẶC bắt buộc login)."""
     return auth_enabled() or require_login()
