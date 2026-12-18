@@ -7911,6 +7911,16 @@ async def _widen_io_pool():
         print(f"[io pool] kept the default pool: {type(e).__name__}: {e}", file=sys.stderr)
 
 
+@app.on_event("startup")
+async def _codex_storage_before_workers():
+    # Before any chat, warm CLI or background worker can open an account.
+    if os.getenv("JAVIS_CODEX_REBUILD") == "1":
+        import codex_log_janitor
+        import codex_rebuild
+        if codex_log_janitor.enabled():
+            await asyncio.to_thread(codex_rebuild.maintenance, codex_log_janitor.codex_homes(), startup=True)
+
+
 def _project_brain_key(raw: str) -> str:
     """Canonical path of a brain stored in `projects.brain` or `sessions.brain`, "" when unknown (a folder that is
     gone keeps its value: moving its projects to the default brain would mix two brains' files)."""
@@ -8224,7 +8234,7 @@ async def _codex_log_sweep(dry_run: bool = False) -> dict:
 
 @app.on_event("startup")
 async def _codex_log_janitor_start():
-    """Once a day, delete Codex session logs older than 7 days and keep each account's logs under 3 GB
+    """Once a day, delete Codex session logs older than 7 days and keep each account's logs within budget
     (JAVIS_CODEX_LOG_DAYS, JAVIS_CODEX_LOG_MAX_GB; JAVIS_CODEX_LOG_CLEANUP=0 turns it off). Starts 7 minutes after
     start-up, apart from the worktree cleanup."""
     import codex_log_janitor
@@ -8232,14 +8242,18 @@ async def _codex_log_janitor_start():
     async def _loop():
         await asyncio.sleep(420)
         while True:
+            started = time.monotonic()
             try:
                 if codex_log_janitor.enabled():
-                    await _codex_log_sweep()
+                    report = await _codex_log_sweep()
+                    if not report.get("skipped"):
+                        import codex_rebuild
+                        await codex_rebuild.idle_windows(codex_log_janitor.codex_homes(), codex_log_janitor.enabled)
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
                 print(f"[codex logs] loop: {type(e).__name__}: {e}", file=sys.stderr)
-            await asyncio.sleep(codex_log_janitor.INTERVAL_SECONDS)
+            await asyncio.sleep(max(60, codex_log_janitor.INTERVAL_SECONDS - (time.monotonic() - started)))
     _CODEX_LOG_TASKS.add(asyncio.create_task(_loop()))
 
 
@@ -18960,9 +18974,25 @@ async def _notify_owner(owner_chat, text, *, kind="answer", label="", source="",
     # "urgent" in the bell on every run, so an hourly job rang 24 times a day.
     scheduled = source in _OWNER_SCHEDULED
     to = _notice_recipient(user_id, kind)
-    if to == identity.OWNER_ID:
+    if str(owner_chat or "").startswith(agent_notices.PREFIX):
+        if not brain or to != identity.OWNER_ID:
+            return False, "invalid assistant notice"
+        try:
+            owner_chat = await asyncio.to_thread(_notice_destination, brain, owner_chat)
+        except Exception as exc:
+            return False, f"assistant chat unavailable ({type(exc).__name__})"
+        # An explicitly requested assistant notice belongs in the private chat, even for bell-only reminders.
+        in_chat = True
+        route = {"chat": owner_chat[len(WEB_CHAT_PREFIX):], "brain": _brain_key(brain)}
+    elif to == identity.OWNER_ID:
         route = _report_route(owner_chat, brain, kind, quiet=quiet if scheduled else (quiet or filtered),
                               filtered=False if scheduled else filtered)
+        # Only an explicit mute of this failed check suppresses its web card. The task
+        # remains pending on the Tasks page. Normal quiet delivery still reaches the chat.
+        if (route.get("chat") and dec.get("why") == "muted" and dec.get("level") == "urgent"
+                and isinstance(viec, dict) and viec.get("kind") == "task" and viec.get("status") == "kiem"):
+            # Without a chat copy the filtered inbox item must not be hidden behind a chat dot.
+            route["chat"] = ""
     else:
         route = _account_report_route(owner_chat, brain, to)
     chat = route.get("chat") or ""
@@ -19515,6 +19545,7 @@ async def _webhook_send(chat_id, text, viec=None, web="", brain="", dedup=""):
 
 
 webhook_feature = webhook_lazy.register(app, dict(
+    brain_root=_brain_root,
     state_dir=lambda: cfgmod.STATE_DIR,
     run_task=lambda brain, text, level: reminders_feature._run_task(
         brain, text, level, intro=__import__("webhook_triggers").TASK_INTRO),
@@ -27502,6 +27533,8 @@ async def _chat_socket(ws):
         async def run_turn(conv_sid, user_message, brain, turn_tag, runtime_trace=None,
                            has_attachments=False, resume_attempt=0, goc_chat="", user_mid=0,
                            user_text=None, effort=""):
+            from agent_notices import request_text
+
             _trace_token = context_runtime.bind_trace(runtime_trace)
             # Dashboard = the owner's own surface (signed-in session): no platform sender id.
             # A1: kèm phiên, id tin và agent của phiên (host phân giải) để tool javis_goal biết ĐÚNG lượt nào gọi.
@@ -27517,6 +27550,7 @@ async def _chat_socket(ws):
             # the Partners-page assistant of this chat ("" elsewhere), host-resolved, for javis_schedule. An
             # extra key like the chatbot turn's `bot_id`: turn_context.py is pinned by the native profile evidence.
             _luot_turn["assistant"] = _session_assistant(conv_sid, brain, store.get_session)
+            _luot_turn["notice_request"] = request_text(user_text)
             _luot_token = turn_context.bind(_luot_turn)
             # Ghi vào sổ lượt đang chạy để tool giao việc biết kết quả phải về khung chat này
             # khi model quên truyền chat_id (luot_dang_chay.py, 0.64.49). Kèm id tin và lời người
@@ -40176,6 +40210,25 @@ def _agent_jobs_key(root, slug, register=False):
     return row["agent_key"] if row and row.get("status") == "active" else None
 
 
+import agent_notices  # noqa: E402
+
+
+def _notice_agent_key(brain, slug, register=False):
+    root = _brain_key(brain)
+    if not _agent_md_path(root, slug) or javis_core.is_core_slug(slug):
+        return None
+    return _agent_jobs_key(root, slug, register=register)
+
+
+def _notice_destination(brain, address):
+    return agent_notices.destination(address, _brain_key(brain), _notice_agent_key, _brain_keys,
+                                     get_store(), _resonance_store())
+
+
+agent_notices.configure(lambda brain, slug: _notice_agent_key(brain, slug, register=True),
+                        _notify_owner, _cung_brain)
+
+
 def _agent_jobs_keys(root):
     """{slug: agent_key hay ""} mọi trợ lý của brain (một lần đọc sổ danh tính, không cấp mã mới)."""
     keys = {}
@@ -41408,7 +41461,7 @@ inbox_agent_chat.register_routes(app, inbox_agent_chat.Deps(
     turn_session=lambda chat_key, agent: str((_TG_SESS.get(_agent_sess_key(chat_key, agent)) or {}).get("sid") or ""),
     refuse=lambda text: project_context.blocked_reason(text),
     # A reply card's Send: the inbox's own Send, so the message goes out and is recorded as when typed in the box.
-    send=lambda conv_id, text: conversations_routes.owner_reply(conv_id, text),
+    send=lambda conv_id, text: conversations_routes.owner_reply(conv_id, text, via="agent_chat", take_over=False),
     # Its "Bot học câu này": the same hook as the inbox's own draft Send.
     learn_owner=chatbot_runtime.learn_from_owner,
     staged_file=_inbox_staged_file,
@@ -42294,6 +42347,68 @@ async def plan_limits_get(goi: int = 0):
                "grok": plan_limits.ten_goi(grok_k.get("plan") or "", "grok"), "agy": ""}
     return {"claude": d.get("claude"), "codex": d.get("codex"), "grok": d.get("grok"), "agy": d.get("agy"),
             "plan": co_goi, "ten_goi": ten, "nguong": {"canh_bao": plan_limits.CANH_BAO, "sat": plan_limits.SAT}}
+
+
+@app.get("/plan-limits/account")
+async def plan_limits_account(provider: str = ""):
+    """2026-12-18: the account part of the usage sheet for the card the composer runs on. A plan card: its sign-ins
+    (e-mail, plan, resting) with the one running now marked. An API card: its keys (last four characters only), the
+    balance the provider reports where its API gives one, what NAMANH measured spending today and this month, and the
+    provider's billing page."""
+    import account_panel
+    pid = str(provider or "")
+    d = _provider_def(pid)
+    if not d:
+        return JSONResponse({"ok": False, "error": "provider"}, status_code=400)
+    m = cfgmod.read_settings().get("model") or {}
+    if pid in account_panel.PLAN_CARDS:
+        if not plan_accounts.in_use(pid):
+            return {"ok": True, "provider": pid, "kind": "none", "accounts": []}
+        out = await asyncio.to_thread(account_panel.plan_view, m, pid)
+        return {"ok": True, "provider": pid, **out}
+    kf = d.get("key_field") or ""
+    out = account_panel.api_view(m, pid, kf, pid in _routing_key_fields())
+    key = out.pop("_key", "")
+    out["balance"] = await account_panel.balance(pid, key)
+    days = (await asyncio.to_thread(usage_store._load)).get("days") or {}
+    out["spend"] = account_panel.spend(days, pid, usage_store._today())
+    out["balance_url"] = account_panel.BALANCE_URL.get(pid, "")
+    return {"ok": True, "provider": pid, **out}
+
+
+@app.post("/plan-limits/use")
+async def plan_limits_use(provider: str = Form(...), account: str = Form(...)):
+    """2026-12-18: the account drop-down of the usage sheet. Puts the chosen account (a plan card's sign-in or an API
+    card's key) first on its card, switched on, which is the account the next turn runs on. Its out-of-quota mark goes:
+    the owner chose it on purpose, so it is tried (a plan still empty refuses quickly and the turn moves on).
+
+    An account the provider locked (plan_ban) cannot be chosen. Choosing another account of a card paused by a lock
+    switches the locked ones off, as turning them off on the Models page does: that lifts the pause for the card while
+    rotation can never move back onto a locked account. Only the locked accounts' marks go, never the whole card's."""
+    import account_panel
+    pid, aid = str(provider or ""), str(account or "")
+    cfg = cfgmod.read_settings()
+    m = cfg.setdefault("model", {})
+    kf = _routing_key_fields().get(pid)
+    if pid in plan_accounts.KIND:
+        items = plan_accounts.accounts(m, pid)
+        lock = plan_ban.locked(pid)
+        if not any(a["id"] == aid for a in items) or not plan_accounts.signed_in(pid, aid) or aid in lock:
+            return JSONResponse({"ok": False, "error": "account"}, status_code=400)
+        items = [dict(a, enabled=False) if a["id"] in lock else a for a in account_panel.move_first(items, aid)]
+        plan_accounts.save(m, pid, items)   # forgets the locks of the accounts it switched off
+    elif kf:
+        items = model_routing.accounts(m, pid, kf)
+        if not any(a["id"] == aid and a["key"] for a in items):
+            return JSONResponse({"ok": False, "error": "account"}, status_code=400)
+        model_routing.save_accounts(m, pid, account_panel.move_first(items, aid), kf)
+        _PROV_MODELS_CACHE.pop(pid, None)
+    else:
+        return JSONResponse({"ok": False, "error": "provider"}, status_code=400)
+    cfgmod.write_settings(cfg)
+    model_routing.clear_rest(pid, aid)
+    _clear_pin_limit(pid, lift_lock=False)
+    return {"ok": True, "provider": pid, "account": aid}
 
 
 async def _update_self_cli(name: str, reason: str) -> dict:

@@ -91,7 +91,7 @@
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
        vì style.css tham chiếu các biến này. -->
   <link rel="stylesheet" href="/static/vendor/lucide-icons.css?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=189">
+  <link rel="stylesheet" href="/static/style.css?v=190">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
   <link rel="stylesheet" href="/static/console.css?v=151">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
@@ -1141,8 +1141,11 @@
   <!-- Recently opened chats kept in this browser for an instant first paint (chat-cache.js, 2026-11-08). Before app.js. -->
   <script src="/static/chat-cache.js?v=1"></script>
   <!-- Code của từng trang nạp khi cần (nap-cham.js, 0.417.0): các file LỚN chỉ một trang dùng không còn chặn lúc mở app.
-       Nhóm nào trang nào cần: console.js renderPage. Trang rảnh thì nạp nốt ở nền theo đúng thứ tự dưới đây. -->
+       The console waits for a page's groups. Idle loading favors recent and common pages. -->
   <script id="javis-lazy" type="application/json">{
+ "planacct": [
+  "/static/plan-account.js?v=1"
+ ],
  "visuals": [
   "/static/chat-card.js?v=3",
   "/static/chat-controls.js?v=1"
@@ -1266,6 +1269,9 @@
  ],
  "folderdl": [
   "/static/folder-download.js?v=1"
+ ],
+ "remote": [
+  "/static/remote-access.js?v=2"
  ],
  "settings": [
   "/static/console-settings.js?v=2"
@@ -1392,8 +1398,8 @@
   <!-- Models page usage order (0.351.0): drag, swap, popover placement. console.js calls window.JavisModelsOrder. -->
   <script src="/static/models-order.js?v=1"></script>
   <script src="/static/provider-logos.js?v=1"></script>
-  <script src="/static/plan-limit.js?v=3"></script>
-  <script src="/static/model-picker.js?v=21"></script>
+  <script src="/static/plan-limit.js?v=4"></script>
+  <script src="/static/model-picker.js?v=22"></script>
   <script src="/static/composer-plus.js?v=4"></script>
   <script src="/static/composer-folder.js?v=4"></script>
   <script src="/static/github-connect.js?v=7"></script>
@@ -1401,7 +1407,6 @@
        (2026-12-13): only that page draws it. -->
   <script src="/static/branding.js?v=11"></script>
   <script src="/static/quick-settings.js?v=11"></script>
-  <script src="/static/remote-access.js?v=2"></script>
   <script src="/static/chat-zoom.js?v=6"></script>
   <script src="/static/brains-ui.js?v=12"></script>
   <!-- Brain picker drawn by NAMANH over #graphSource (0.431.0): after brains-ui.js and app.js. -->
