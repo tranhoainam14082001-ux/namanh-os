@@ -25,7 +25,7 @@ from pathlib import Path
 
 import winproc
 
-TASK_NAME = "JavisOS Watchdog"
+TASK_NAME = "NAMANH.OS Watchdog"
 OFF_MARKER = "watchdog-off"
 TIMEOUT_S = 120
 

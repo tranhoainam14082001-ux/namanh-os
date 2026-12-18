@@ -24,7 +24,7 @@
 param([string]$Action = "status")
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TaskName = "JavisOS Watchdog"
+$TaskName = "NAMANH.OS Watchdog"
 
 function Read-DotEnv([string]$Key) {
   $envFile = Join-Path $Root ".env"

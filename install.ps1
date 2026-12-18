@@ -302,16 +302,46 @@ if ((-not (Test-Path ".env")) -and (Test-Path "env.example")) {
   Ok ".env da co"
 }
 
-# ---------------------------------------------------------------- [5] port 7777
-Step 5 "Giai phong port 7777"
-$conns = Get-NetTCPConnection -LocalPort 7777 -State Listen -ErrorAction SilentlyContinue
-if ($conns) {
+# ---------------------------------------------------------------- [5] cong (NAMANH.OS: namanh/song_song.py)
+# Cong 7777 do app KHAC giu (vd Javis OS goc) thi KHONG tat no: chon cong trong ke tiep va ghi vao .env.
+function Get-EnvPort {
+  if (Test-Path ".env") {
+    $m = Select-String -Path ".env" -Pattern '^\s*JAVIS_PORT\s*=\s*["'']?(\d+)' | Select-Object -Last 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+  }
+  return 7777
+}
+function Test-OwnPid([int]$id) {
+  $venv = Join-Path $Root ".venv"
+  $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+  foreach ($i in 1..3) {
+    if (-not $p) { return $false }
+    if ($p.ExecutablePath -and $p.ExecutablePath.StartsWith($venv, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" -ErrorAction SilentlyContinue
+  }
+  return $false
+}
+Step 5 "Kiem tra cong"
+$Port = Get-EnvPort
+$conns = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+$others = @($conns | Where-Object { -not (Test-OwnPid $_.OwningProcess) })
+if ($others.Count) {
+  $old = $Port
+  foreach ($cand in ($Port + 1)..($Port + 30)) {
+    if (-not (Get-NetTCPConnection -LocalPort $cand -State Listen -ErrorAction SilentlyContinue)) { $Port = $cand; break }
+  }
+  # .env co the co chu co dau: doc va ghi UTF-8 khong BOM (Get/Set-Content cua PowerShell 5.1 se lam hong).
+  $envPath = Join-Path $Root ".env"
+  $lines = @()
+  if (Test-Path $envPath) { $lines = @([IO.File]::ReadAllLines($envPath, [Text.Encoding]::UTF8) | Where-Object { $_ -notmatch '^\s*JAVIS_PORT\s*=' }) }
+  [IO.File]::WriteAllLines($envPath, [string[]]($lines + "JAVIS_PORT=$Port"), (New-Object Text.UTF8Encoding $false))
+  Warn "Cong $old dang co app khac (vd Javis OS). NAMANH.OS dung cong $Port, khong dong app kia (da ghi JAVIS_PORT=$Port vao .env)."
+} else {
   foreach ($c in $conns) {
-    try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction Stop; Ok "Da tat tien trinh cu PID $($c.OwningProcess)" }
+    try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction Stop; Ok "Da tat NAMANH.OS cu PID $($c.OwningProcess)" }
     catch { Warn "Khong tat duoc PID $($c.OwningProcess) - dong tay roi chay lai." }
   }
-} else {
-  Ok "Port 7777 dang trong"
+  Ok "Cong $Port san sang"
 }
 
 # ---------------------------------------------------------------- tong ket
@@ -375,7 +405,7 @@ if (Test-Path $vbs) {
   Ok "Server dang chay"
 }
 Line ""
-Line "  Mo: http://localhost:7777"
+Line "  Mo: http://localhost:$Port"
 Line ""
 
 # NAMANH.OS: tu cap nhat moi dem
