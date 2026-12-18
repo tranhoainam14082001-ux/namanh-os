@@ -164,9 +164,51 @@ details p { padding: 0 22px 20px; color: var(--muted); font-size: 15.5px; }
 .cta { text-align: center; padding: 110px 0; border-top: 1px solid var(--line); }
 .cta .hero-actions { margin-top: 30px; }
 footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--dim); font-size: 14px; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; align-items: center; }
+footer .wrap { display: block; }
 footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
 footer a:hover { color: #fff; }
+
+/* lien he */
+.hotline { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 14px; font-weight: 600; color: #e6ecff; transition: border-color .2s, background .2s; }
+.hotline svg { width: 16px; height: 16px; color: #5ee08a; }
+.hotline:hover { border-color: rgba(94,224,138,.6); background: rgba(94,224,138,.08); }
+.contact { background: radial-gradient(ellipse at 50% 100%, rgba(43,91,224,.16), transparent 60%); }
+.contact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 980px; margin: 0 auto; }
+.ccard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); transition: border-color .3s, transform .3s, box-shadow .3s; }
+.ccard:hover { transform: translateY(-3px); }
+.ccard .cic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; color: #fff; }
+.ccard .cic svg { width: 26px; height: 26px; }
+.ccard.zalo .cic svg { width: 52px; height: 52px; }
+.ccard.call .cic { background: linear-gradient(180deg, #34c46a, #1f9a4f); }
+.ccard.fb .cic { background: linear-gradient(180deg, #2d88ff, #1460d6); }
+.ccard.call:hover { border-color: rgba(52,196,106,.55); box-shadow: 0 20px 50px -25px rgba(52,196,106,.6); }
+.ccard.zalo:hover { border-color: rgba(0,104,255,.6); box-shadow: 0 20px 50px -25px rgba(0,104,255,.7); }
+.ccard.fb:hover { border-color: rgba(45,136,255,.6); box-shadow: 0 20px 50px -25px rgba(45,136,255,.7); }
+.ccard small { color: var(--dim); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.ccard strong { font-size: 21px; letter-spacing: -.01em; }
+.ccard span { color: var(--muted); font-size: 14.5px; }
+.ccard .go { margin-top: 14px; font-size: 14px; font-weight: 600; color: #a9c4ff; }
+.owner { max-width: 980px; margin: 26px auto 0; display: flex; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 16px; border: 1px dashed var(--line-2); color: var(--muted); font-size: 15px; }
+.owner img { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+.owner b { color: #fff; }
+.dock { position: fixed; right: 18px; bottom: 18px; z-index: 70; display: flex; flex-direction: column; gap: 12px; }
+.dock a { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 10px 28px -8px rgba(0,0,0,.7); transition: transform .2s; }
+.dock a:hover { transform: scale(1.08); }
+.dock a svg { width: 26px; height: 26px; }
+.dock .d-zalo { background: #0068ff; } .dock .d-zalo svg { width: 54px; height: 54px; border-radius: 50%; }
+.dock .d-fb { background: #1877f2; }
+.dock .d-call { background: #22b45a; }
+.dock .d-call::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #22b45a; animation: ring 1.8s ease-out infinite; }
+@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+.dock a .tip { position: absolute; right: 64px; white-space: nowrap; padding: 6px 12px; border-radius: 8px; background: #111827; border: 1px solid var(--line-2); font-size: 13px; font-weight: 600; opacity: 0; transform: translateX(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.dock a:hover .tip, .dock a:focus-visible .tip { opacity: 1; transform: none; }
+.foot-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 30px; padding-bottom: 30px; border-bottom: 1px solid var(--line); }
+.foot-grid h4 { color: #fff; font-size: 14px; margin-bottom: 14px; letter-spacing: .02em; }
+.foot-grid ul { list-style: none; display: grid; gap: 10px; }
+.foot-grid p { margin-top: 12px; max-width: 300px; }
+.foot-contact a { display: inline-flex; align-items: center; gap: 9px; }
+.foot-contact svg { width: 18px; height: 18px; flex: none; }
+.foot-bottom { padding-top: 22px; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
 
 /* reveal */
 .reveal { opacity: 1; }
@@ -179,6 +221,10 @@ footer a:hover { color: #fff; }
 
 /* responsive */
 @media (max-width: 960px) {
+  .contact-grid { grid-template-columns: 1fr; }
+  .foot-grid { grid-template-columns: 1fr 1fr; }
+  .hotline span { display: none; }
+  .hotline { padding: 0; width: 38px; justify-content: center; }
   .nav { position: fixed; inset: 0; z-index: 45; flex-direction: column; justify-content: center; align-items: stretch; gap: 8px; padding: 90px 22px 32px; background: rgba(5,7,13,.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
   .nav a { font-size: 20px; padding: 16px; text-align: center; }
   body.menu-open .nav { opacity: 1; visibility: visible; }
@@ -193,11 +239,16 @@ footer a:hover { color: #fff; }
   .sec { padding: 84px 0; }
 }
 @media (max-width: 560px) {
+  .foot-grid { grid-template-columns: 1fr; }
+  .dock { right: 12px; bottom: 12px; gap: 10px; }
+  .dock a { width: 48px; height: 48px; } .dock .d-zalo svg { width: 48px; height: 48px; }
   .header-right .btn { display: none; }
   .hero-actions { flex-direction: column; width: 100%; }
   .hero-actions .btn { width: 100%; }
   .tabpanel { padding: 24px 18px; }
   .dl .btn { width: 100%; }
+  .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; padding-top: 10px; padding-bottom: 10px; line-height: 1.3; }
+  .btn-lg { min-height: 52px; }
   .tab span.long { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -206,6 +257,7 @@ footer a:hover { color: #fff; }
   .hero-video video { display: none; }
 }
 </style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NAMANH.OS","operatingSystem":"Windows, macOS, Linux","applicationCategory":"BusinessApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"VND"},"author":{"@type":"Person","name":"Trần Hoài Nam","telephone":"+84762387470","sameAs":["https://www.facebook.com/tran.hoai.nam.699211/"]}}</script>
 </head>
 <body style="background:#05070d;color:#fff">
 
@@ -218,8 +270,10 @@ footer a:hover { color: #fff; }
       <a href="#cach-dung">Cách dùng</a>
       <a href="#tai-ve">Tải về</a>
       <a href="#hoi-dap">Hỏi đáp</a>
+      <a href="#lien-he">Liên hệ</a>
     </nav>
     <div class="header-right">
+      <a class="hotline" href="tel:0762387470" aria-label="Gọi 0762 387 470"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg><span>0762 387 470</span></a>
       <a class="btn btn-primary btn-sm" href="#tai-ve">Tải miễn phí</a>
       <button class="burger" id="burger" aria-controls="nav" aria-expanded="false" aria-label="Mở menu">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -242,9 +296,9 @@ footer a:hover { color: #fff; }
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3V5.5Zm8.5-1.25L21 3v8.5h-9.5V4.25ZM3 12.5h7.5v7.1L3 18.5v-6Zm8.5 0H21V21l-9.5-1.3v-7.2Z"/></svg>
           Tải cho Windows
         </a>
-        <a class="btn btn-ghost btn-lg" href="#tai-ve">macOS · Linux · cách khác</a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Mac.zip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.3.8 1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.8-4Zm-2.5-7.4c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"/></svg>Tải cho macOS</a>
       </div>
-      <p class="hero-note reveal">Tải một file, bấm đúp là cài · Không tải được? <a href="https://drive.usercontent.google.com/download?id=18oqmuZgs3O1zwoG925SAlsT9yxBVms_O&amp;export=download&amp;confirm=t">Tải qua Google Drive</a></p>
+      <p class="hero-note reveal">Tải một file, bấm đúp là cài · Linux, VPS và link dự phòng: <a href="#tai-ve">xem mục Tải về</a></p>
       <div class="facts reveal">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Miễn phí trọn đời</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Tự cập nhật mỗi đêm</span>
@@ -336,7 +390,7 @@ footer a:hover { color: #fff; }
         <h2>Ba bước là có đội AI.</h2>
       </div>
       <div class="steps">
-        <div class="step reveal"><h3>Tải và cài</h3><p>Tải file cài, bấm đúp. Máy tự cài mọi thứ cần thiết trong 5–10 phút và tạo biểu tượng trên Desktop.</p></div>
+        <div class="step reveal"><h3>Tải và cài</h3><p>Tải file cài cho Windows hoặc Mac, bấm đúp. Máy tự cài mọi thứ cần thiết trong 5–10 phút và tạo biểu tượng trên Desktop.</p></div>
         <div class="step reveal"><h3>Kết nối AI</h3><p>Tạo tài khoản quản trị, rồi đăng nhập Claude, ChatGPT, Gemini hoặc DeepSeek ở trang Model.</p></div>
         <div class="step reveal"><h3>Giao việc</h3><p>Nói bằng lời thường, bật chatbot cho Zalo hay Messenger, hẹn giờ cho việc lặp lại. Xong.</p></div>
       </div>
@@ -375,13 +429,22 @@ footer a:hover { color: #fff; }
         </div>
 
         <div class="tabpanel" role="tabpanel" id="p-mac" aria-labelledby="t-mac" hidden>
-          <p class="or" style="margin-top:0">Mở <b>Terminal</b>, dán dòng này rồi bấm Enter:</p>
-          <div class="code"><code id="c-mac">cd ~ &amp;&amp; git clone https://github.com/tranhoainam14082001-ux/namanh-os.git namanh &amp;&amp; cd namanh &amp;&amp; chmod +x install.sh &amp;&amp; ./install.sh</code><button class="copy" data-copy="c-mac">Sao chép</button></div>
+          <div class="dl">
+            <a class="btn btn-primary btn-lg" href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Mac.zip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Tải NAMANH.OS cho Mac</a>
+            <a class="btn btn-ghost btn-lg" href="https://drive.usercontent.google.com/download?id=1nEqnmyJGXAQGFwI9QAs_EKvpGNpi3rx2&amp;export=download&amp;confirm=t">Link dự phòng (Google Drive)</a>
+          </div>
+          <p class="dl-meta">macOS 11 trở lên · Mac chip Apple (M1–M4) và Intel · khoảng 430 KB</p>
           <ol class="howto">
-            <li><b>1</b><span>Lần đầu gõ <em>git</em>, Mac hỏi cài <em>Command Line Tools</em> thì bấm Install, xong dán lại lệnh.</span></li>
-            <li><b>2</b><span>Cài xong, mở <em>NAMANH.OS</em> trong Launchpad hoặc biểu tượng trên Desktop.</span></li>
-            <li><b>3</b><span>Trên VPS Linux: mở trình duyệt vào địa chỉ IP của VPS, cổng 7777.</span></li>
+            <li><b>1</b><span>Bấm nút tải. Safari tự giải nén thành ứng dụng <em>NAMANH.OS</em> trong thư mục Tải về (Downloads).</span></li>
+            <li><b>2</b><span>Bấm đúp <em>NAMANH.OS</em>. Nếu Mac báo <em>“không thể mở”</em>: vào <em>Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật</em>, kéo xuống bấm <em>Vẫn mở (Open Anyway)</em>, rồi bấm đúp lại. Nếu hỏi cho phép điều khiển Terminal, bấm <em>OK</em>.</span></li>
+            <li><b>3</b><span>Cửa sổ Terminal tự mở và cài. Mac hỏi cài <em>Command Line Tools</em> thì bấm <em>Cài đặt</em>. Khi hỏi tên và mật khẩu quản trị, gõ mật khẩu bạn muốn dùng. Xong, NAMANH.OS tự mở và có trong Launchpad.</span></li>
           </ol>
+          <p class="or">Hoặc mở <b>Terminal</b>, dán dòng này rồi bấm Enter (không bị Mac chặn):</p>
+          <div class="code"><code id="c-mac">bash &lt;(curl -fsSL https://raw.githubusercontent.com/tranhoainam14082001-ux/namanh-os/main/packaging/macos/bootstrap.sh)</code><button class="copy" data-copy="c-mac">Sao chép</button></div>
+          <p class="or">Linux / VPS:</p>
+          <div class="code"><code id="c-linux">cd ~ &amp;&amp; git clone https://github.com/tranhoainam14082001-ux/namanh-os.git namanh &amp;&amp; cd namanh &amp;&amp; chmod +x install.sh &amp;&amp; ./install.sh</code><button class="copy" data-copy="c-linux">Sao chép</button></div>
+          <p class="dl-meta">Trên VPS: cài xong mở trình duyệt vào địa chỉ IP của VPS, cổng 7777.</p>
         </div>
         <p class="after" style="margin:0 36px 36px">Cài xong, làm theo màn hình đầu tiên để tạo tài khoản quản trị. Nếu không thấy cửa sổ app, mở trình duyệt vào <b>http://localhost:7777</b> (máy đang chạy Javis OS thì là <b>7778</b>).</p>
       </div>
@@ -405,12 +468,40 @@ footer a:hover { color: #fff; }
     </div>
   </section>
 
+  <section class="sec contact" id="lien-he">
+    <div class="wrap">
+      <div class="sec-head center reveal">
+        <p class="eyebrow">Liên hệ</p>
+        <h2>Cần hỗ trợ cài đặt?<br><span class="soft">Nhắn trực tiếp cho tôi.</span></h2>
+        <p>Cài chưa được, muốn hỏi cách dùng hay cần làm chatbot cho cửa hàng, cứ gọi hoặc nhắn qua kênh bạn tiện nhất.</p>
+      </div>
+      <div class="contact-grid">
+        <a class="ccard call reveal" href="tel:0762387470">
+          <div class="cic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg></div>
+          <small>Gọi điện</small><strong>0762 387 470</strong><span>Bấm để gọi ngay từ điện thoại</span>
+          <span class="go">Gọi ngay →</span>
+        </a>
+        <a class="ccard zalo reveal" href="https://zalo.me/0762387470" target="_blank" rel="noopener">
+          <div class="cic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0068ff"/><path d="M24 9c-9.4 0-17 6.4-17 14.4 0 4.6 2.5 8.6 6.4 11.3l-1.1 4.6c-.1.5.4.9.9.6l5.2-2.9c1.8.5 3.7.8 5.6.8 9.4 0 17-6.4 17-14.4S33.4 9 24 9Z" fill="#fff"/><text x="24" y="27.6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="9.6" fill="#0068ff">Zalo</text></svg></div>
+          <small>Zalo</small><strong>0762 387 470</strong><span>Nhắn tin, gửi ảnh lỗi để được xem giúp</span>
+          <span class="go">Nhắn Zalo →</span>
+        </a>
+        <a class="ccard fb reveal" href="https://www.facebook.com/tran.hoai.nam.699211/" target="_blank" rel="noopener">
+          <div class="cic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.4V21h3.1Z"/></svg></div>
+          <small>Facebook</small><strong>Trần Hoài Nam</strong><span>Theo dõi bản mới và mẹo dùng NAMANH.OS</span>
+          <span class="go">Mở Facebook →</span>
+        </a>
+      </div>
+      <div class="owner reveal"><img src="logo-NA.png" alt="" width="44" height="44"><span><b>Trần Hoài Nam</b>, người phát triển NAMANH.OS. Hỗ trợ trực tiếp người dùng tại Việt Nam, bằng tiếng Việt.</span></div>
+    </div>
+  </section>
+
   <section class="cta">
     <div class="wrap">
       <h2 class="reveal">Để AI làm việc,<br><span class="soft">bạn làm việc của chủ.</span></h2>
       <div class="hero-actions reveal">
         <a class="btn btn-primary btn-lg" href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Setup.exe">Tải cho Windows</a>
-        <a class="btn btn-ghost btn-lg" href="#tai-ve">Các cách cài khác</a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Mac.zip">Tải cho macOS</a>
       </div>
     </div>
   </section>
@@ -418,15 +509,28 @@ footer a:hover { color: #fff; }
 
 <footer>
   <div class="wrap">
-    <a class="logo" href="#top"><img src="logo-NA.png" alt="" width="28" height="28">NAMANH<span>.OS</span></a>
-    <nav aria-label="Liên kết cuối trang">
-      <a href="#tai-ve">Tải về</a>
-      <a href="#hoi-dap">Hỏi đáp</a>
-      <a href="https://github.com/tranhoainam14082001-ux/namanh-os">Mã nguồn (GitHub)</a>
-    </nav>
-    <p>© 2026 Trần Hoài Nam · Giấy phép MIT · Dựa trên Javis OS của Nguyễn Minh Quý</p>
+    <div class="foot-grid">
+      <div>
+        <a class="logo" href="#top"><img src="logo-NA.png" alt="" width="28" height="28">NAMANH<span>.OS</span></a>
+        <p>Đội nhân viên AI làm việc 24/7 ngay trên máy của bạn. Miễn phí, mã nguồn mở.</p>
+      </div>
+      <div><h4>Sản phẩm</h4><ul><li><a href="#tinh-nang">Tính năng</a></li><li><a href="#chatbot">Chatbot</a></li><li><a href="#cach-dung">Cách dùng</a></li><li><a href="#hoi-dap">Hỏi đáp</a></li></ul></div>
+      <div><h4>Tải về</h4><ul><li><a href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Setup.exe">Windows</a></li><li><a href="https://github.com/tranhoainam14082001-ux/namanh-os/releases/latest/download/NAMANH.OS-Mac.zip">macOS</a></li><li><a href="#tai-ve">Linux / VPS</a></li><li><a href="https://github.com/tranhoainam14082001-ux/namanh-os">Mã nguồn (GitHub)</a></li></ul></div>
+      <div class="foot-contact"><h4>Liên hệ</h4><ul>
+        <li><a href="tel:0762387470"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg>0762 387 470</a></li>
+        <li><a href="https://zalo.me/0762387470" target="_blank" rel="noopener"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0068ff"/><path d="M24 9c-9.4 0-17 6.4-17 14.4 0 4.6 2.5 8.6 6.4 11.3l-1.1 4.6c-.1.5.4.9.9.6l5.2-2.9c1.8.5 3.7.8 5.6.8 9.4 0 17-6.4 17-14.4S33.4 9 24 9Z" fill="#fff"/><text x="24" y="27.6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="9.6" fill="#0068ff">Zalo</text></svg>Zalo: 0762 387 470</a></li>
+        <li><a href="https://www.facebook.com/tran.hoai.nam.699211/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.4V21h3.1Z"/></svg>Facebook: Trần Hoài Nam</a></li>
+      </ul></div>
+    </div>
+    <div class="foot-bottom"><span>© 2026 Trần Hoài Nam · NAMANH.OS</span><span>Giấy phép MIT · Dựa trên Javis OS của Nguyễn Minh Quý</span></div>
   </div>
 </footer>
+
+<div class="dock" aria-label="Liên hệ nhanh">
+  <a class="d-zalo" href="https://zalo.me/0762387470" target="_blank" rel="noopener" aria-label="Nhắn Zalo 0762 387 470"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0068ff"/><path d="M24 9c-9.4 0-17 6.4-17 14.4 0 4.6 2.5 8.6 6.4 11.3l-1.1 4.6c-.1.5.4.9.9.6l5.2-2.9c1.8.5 3.7.8 5.6.8 9.4 0 17-6.4 17-14.4S33.4 9 24 9Z" fill="#fff"/><text x="24" y="27.6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="9.6" fill="#0068ff">Zalo</text></svg><span class="tip">Nhắn Zalo</span></a>
+  <a class="d-fb" href="https://www.facebook.com/tran.hoai.nam.699211/" target="_blank" rel="noopener" aria-label="Facebook Trần Hoài Nam"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.4V21h3.1Z"/></svg><span class="tip">Facebook</span></a>
+  <a class="d-call" href="tel:0762387470" aria-label="Gọi 0762 387 470"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg><span class="tip">0762 387 470</span></a>
+</div>
 
 <script>
 (function () {

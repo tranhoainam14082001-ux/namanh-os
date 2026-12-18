@@ -33,7 +33,21 @@ Lệnh tự cài Git nếu máy chưa có, tải NAMANH.OS về `C:\Users\<tên 
 
 **Đã tải file ZIP (Code → Download ZIP)?** Giải nén, mở thư mục vừa giải nén, rồi **bấm đúp `CAI-DAT-NAMANH.bat`**. Nếu Windows hiện bảng xanh "Windows protected your PC", bấm **More info** rồi **Run anyway**. File này chạy đúng lệnh cài ở trên: tải bản đầy đủ (tự cập nhật được) về `C:\Users\<tên bạn>\namanh` rồi cài. Cài xong, có thể xóa file ZIP và thư mục giải nén.
 
-### macOS / Linux / VPS
+### macOS: tải một file, bấm đúp là cài
+
+## [⬇️ Tải NAMANH.OS cho Mac](https://github.com/{{OWNER}}/{{REPO}}/releases/latest/download/NAMANH.OS-Mac.zip)
+
+1. Bấm link trên. Safari tự giải nén thành ứng dụng **NAMANH.OS** trong thư mục Tải về.
+2. Bấm đúp **NAMANH.OS**. Nếu Mac báo *"không thể mở"*: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, bấm **Vẫn mở (Open Anyway)** rồi bấm đúp lại. Hỏi cho phép điều khiển Terminal thì bấm **OK**.
+3. Terminal tự mở và cài. Mac hỏi cài *Command Line Tools* thì bấm **Cài đặt**. Xong, NAMANH.OS tự mở và có trong Launchpad.
+
+Hoặc mở **Terminal**, dán dòng này rồi bấm Enter (cách này Mac không chặn):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/{{OWNER}}/{{REPO}}/main/packaging/macos/bootstrap.sh)
+```
+
+### Linux / VPS (hoặc Mac, cài bằng tay)
 
 Mở **Terminal** và dán:
 
