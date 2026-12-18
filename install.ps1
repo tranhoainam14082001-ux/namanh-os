@@ -380,3 +380,6 @@ Line ""
 
 # NAMANH.OS: tu cap nhat moi dem
 if (Test-Path (Join-Path $PSScriptRoot 'namanh\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\cai-tu-cap-nhat.ps1') }
+
+# NAMANH.OS: bieu tuong Desktop
+if (Test-Path (Join-Path $PSScriptRoot 'namanh\tao-loi-tat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\tao-loi-tat.ps1') }
