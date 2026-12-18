@@ -355,6 +355,7 @@ _REGISTRY_SHADOW_TASKS = set()
 import nen_phan_hoi
 import bot_shield
 app.add_middleware(nen_phan_hoi.NenPhanHoi)
+import namanh_license; namanh_license.attach(app)
 # CORS KHÔNG dùng '*' nữa: dashboard cùng-origin (không cần CORS). Chống trang web độc ĐỌC API qua trình duyệt;
 # phần chống GHI/CSRF ở _csrf_guard bên dưới.
 # Vá bảo mật 2026-11-05: cửa CORS cho MỌI localhost:<cổng> (để tiện dev) giờ chỉ mở khi JAVIS_DEV_CORS=1. Trên
