@@ -12,6 +12,11 @@ echo  ==========================================
 echo.
 
 cd /d "%~dp0"
+REM NAMANH.OS: ban ZIP (khong co .git) -> cai ban day du, tu cap nhat duoc
+if not exist "%~dp0.git\" (
+  call "%~dp0CAI-DAT-NAMANH.bat"
+  exit /b
+)
 
 REM Check Python
 python --version >nul 2>&1

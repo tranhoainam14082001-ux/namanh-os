@@ -19,7 +19,7 @@ irm https://raw.githubusercontent.com/tranhoainam14082001-ux/namanh-os/main/nama
 
 Lệnh tự cài Git nếu máy chưa có, tải NAMANH.OS về `C:\Users\<tên bạn>\namanh`, cài Python và thư viện, tạo biểu tượng, bật tự khởi động và tự cập nhật mỗi đêm. Máy đang có Javis OS thì NAMANH.OS dùng thư mục và cổng riêng, không đụng vào Javis.
 
-> Đừng bấm **Code → Download ZIP**: bản ZIP không tự cập nhật được.
+**Đã tải file ZIP (Code → Download ZIP)?** Giải nén, mở thư mục vừa giải nén, rồi **bấm đúp `CAI-DAT-NAMANH.bat`**. Nếu Windows hiện bảng xanh "Windows protected your PC", bấm **More info** rồi **Run anyway**. File này chạy đúng lệnh cài ở trên: tải bản đầy đủ (tự cập nhật được) về `C:\Users\<tên bạn>\namanh` rồi cài. Cài xong, có thể xóa file ZIP và thư mục giải nén.
 
 ### macOS / Linux / VPS
 
