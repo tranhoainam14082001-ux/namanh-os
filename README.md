@@ -8,10 +8,13 @@ Trợ lý AI chạy 24/24 trên máy hoặc VPS của bạn: nhiều "nhân viê
 
 | Máy | Lệnh |
 |---|---|
-| **Windows** (PowerShell) | `git clone https://github.com/tranhoainam14082001-ux/namanh-os.git namanh; cd namanh; powershell -ExecutionPolicy Bypass -File install.ps1` |
-| **Linux / macOS / VPS** | `git clone https://github.com/tranhoainam14082001-ux/namanh-os.git namanh && cd namanh && chmod +x install.sh && ./install.sh` |
+| **Windows** (PowerShell) | `cd ~; git clone -c core.longpaths=true https://github.com/tranhoainam14082001-ux/namanh-os.git namanh; cd namanh; powershell -ExecutionPolicy Bypass -File install.ps1` |
+| **Linux / macOS / VPS** | `cd ~ && git clone https://github.com/tranhoainam14082001-ux/namanh-os.git namanh && cd namanh && chmod +x install.sh && ./install.sh` |
 
 Máy chưa có Git thì cài trước tại https://git-scm.com.
+
+- **Windows:** lệnh trên cài vào thư mục cá nhân (`C:\Users\<tên bạn>\namanh`). Kho có nhiều file tên dài, nên đừng cài vào thư mục lồng sâu, nếu không Windows báo lỗi "Filename too long".
+- **macOS:** lần đầu gõ `git`, máy hỏi cài *Command Line Tools* thì bấm Install. Nên cài vào thư mục nhà (`~/namanh`) như lệnh trên, đừng cài vào Documents, Desktop hay Downloads, vì macOS có thể chặn việc tự cập nhật chạy nền ở đó.
 
 Cài xong, mở trình duyệt vào **http://localhost:7777** rồi làm theo 4 bước đầu tiên.
 
