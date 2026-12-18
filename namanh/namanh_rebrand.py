@@ -16,7 +16,7 @@ SHORT = "NAMANH"             # ten ngan (thay cho chu "Javis" dung mot minh)
 # ---- BANG MAU: xanh duong gradient + bac gradient ----
 ACCENT_H, ACCENT_CMAX = 258.0, 0.20     # mau nhan chinh (cam cu) -> xanh duong
 SILVER_H, SILVER_CMAX = 255.0, 0.035    # mau nhan phu (tim cu) -> bac anh xanh
-GRAD_BTN   = 'linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #60a5fa 100%)'   # nut chinh: xanh duong
+GRAD_BTN   = 'linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 48%, #2563eb 100%)'   # nut chinh: xanh duong dam sac net
 GRAD_TEXT_LIGHT = 'linear-gradient(90deg, #1e3a8a 0%, #2563eb 45%, #64748b 100%)'  # chu thuong hieu (nen sang)
 GRAD_TEXT_DARK  = 'linear-gradient(90deg, #93c5fd 0%, #e2e8f0 55%, #94a3b8 100%)'  # chu thuong hieu (nen toi): xanh -> bac
 # ---- THANH BEN TRAI: nen navy dam (ca giao dien sang va toi), chu sang, kieu phan mem chuyen nghiep ----
@@ -24,71 +24,133 @@ SIDEBAR_CSS = (
     # bien mau rieng cho thanh ben: moi thanh phan ben trong tu dung theo
     'html .rail{--text:#e8edf5;--text2:#a9b4c6;--text3:#c3ccda;--surface-2:rgba(255,255,255,.06);'
     '--glass-brd:rgba(148,163,184,.14);--accent:#93c5fd;--panel-solid:#101b33;'
-    'background:linear-gradient(180deg,#111d38 0%,#0c1529 55%,#0a1121 100%);border-right:1px solid rgba(148,163,184,.12);'
+    'background:linear-gradient(180deg,#111d38 0%,#0c1529 55%,#0a1121 100%);border-right:1px solid rgba(148,163,184,.14);'
     'box-shadow:inset -1px 0 0 rgba(255,255,255,.03);padding:12px 10px}\n'
     # logo + ten: can trai, co vach ngan ben duoi
-    'html .rail .rail-brand{justify-content:flex-start;padding:2px 6px 14px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.14);height:auto}\n'
+    'html .rail .rail-brand{justify-content:flex-start;padding:2px 6px 14px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.16);height:auto}\n'
     'html .rail .rail-brand .brand-mark{filter:drop-shadow(0 4px 10px rgba(37,99,235,.45))}\n'
     'html .rail .rail-brand-text,html[data-theme="light"] .rail .rail-brand-text{background:linear-gradient(90deg,#ffffff 0%,#dbe4f0 50%,#9fb0c8 100%);'
     '-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:2px;font-size:14.5px}\n'
-    # nhan nhom: chu nho, in hoa, gian chu, mau diu
-    'html .rail .rail-grp-lbl{font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#7f8ea8;padding:12px 8px 6px 4px}\n'
-    'html .rail .rail-grp-lbl:hover{background:transparent;color:#c3ccda}\n'
-    'html .rail .rail-grp-ico{opacity:.55;margin-right:8px}\n'
+    # nhan nhom: chu nho, in hoa, gian chu, mau ro hon
+    'html .rail .rail-grp-lbl{font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#94a3b8;padding:12px 8px 6px 4px}\n'
+    'html .rail .rail-grp-lbl:hover{background:transparent;color:#e2e8f0}\n'
+    'html .rail .rail-grp-ico{opacity:.65;margin-right:8px}\n'
     'html .rail .rail-grp-ico svg{width:14px;height:14px}\n'
     'html .rail .rail-group.has-active:not(.open)>.rail-grp-lbl{color:#93c5fd}\n'
-    # muc: cao deu, bo goc, icon diu, re chuot sang nhe
-    'html .rail .rail-item{color:#b3bed0;border-radius:8px;padding:8px 10px 8px 14px;margin:1px 0;font-weight:500}\n'
-    'html .rail .rail-item .rail-ico{color:#8796b0}\n'
-    'html .rail .rail-item:hover{color:#fff;background:rgba(255,255,255,.06)}\n'
+    # muc: cao deu, bo goc, chu sang ro, re chuot sang nhe
+    'html .rail .rail-item{color:#cbd5e1;border-radius:8px;padding:8px 10px 8px 14px;margin:1px 0;font-weight:500}\n'
+    'html .rail .rail-item .rail-ico{color:#94a3b8}\n'
+    'html .rail .rail-item:hover{color:#fff;background:rgba(255,255,255,.07)}\n'
     'html .rail .rail-item:hover .rail-ico{color:#c7d2fe}\n'
     # muc dang chon: nen xanh -> bac trong suot, chu trang, vach xanh sang ben trai
-    'html .rail .rail-item.active{color:#fff;background:linear-gradient(90deg,rgba(59,130,246,.32) 0%,rgba(148,163,184,.12) 100%);'
-    'box-shadow:inset 0 0 0 1px rgba(147,197,253,.18)}\n'
+    'html .rail .rail-item.active{color:#fff;background:linear-gradient(90deg,rgba(59,130,246,.34) 0%,rgba(148,163,184,.14) 100%);'
+    'box-shadow:inset 0 0 0 1px rgba(147,197,253,.22)}\n'
     'html .rail .rail-item.active .rail-ico{color:#93c5fd}\n'
     'html .rail .rail-item.active::before{background:linear-gradient(180deg,#93c5fd,#2563eb);border-radius:3px}\n'
     # chan: ngon ngu, phien ban, nut sao
-    'html .rail .rail-lang{border-top:1px solid rgba(148,163,184,.14)}\n'
-    'html .rail .rail-lang-sel{background:rgba(255,255,255,.04);color:#c3ccda;border-color:rgba(148,163,184,.2)}\n'
-    'html .rail .rail-foot .rf-ver{color:#8796b0}\n'
+    'html .rail .rail-lang{border-top:1px solid rgba(148,163,184,.16)}\n'
+    'html .rail .rail-lang-sel{background:rgba(255,255,255,.06);color:#e2e8f0;border-color:rgba(148,163,184,.28)}\n'
+    'html .rail .rail-foot .rf-ver{color:#94a3b8}\n'
     'html .rail .rail-foot .rf-author{color:#6b7a94}\n'
-    'html .rail .rail-collapse-btn{color:#a9b4c6;border-color:rgba(148,163,184,.2)}\n'
-    'html .rail .rail-foot .rf-star{background:rgba(255,255,255,.05);color:#dbe4f0;border:1px solid rgba(148,163,184,.22);box-shadow:none}\n'
-    'html .rail .rail-foot .rf-star:hover{background:rgba(255,255,255,.1)}\n'
+    'html .rail .rail-collapse-btn{color:#cbd5e1;border-color:rgba(148,163,184,.28)}\n'
+    'html .rail .rail-foot .rf-star{background:rgba(255,255,255,.07);color:#f1f5f9;border:1px solid rgba(148,163,184,.28);box-shadow:none}\n'
+    'html .rail .rail-foot .rf-star:hover{background:rgba(255,255,255,.13);border-color:rgba(148,163,184,.45)}\n'
 )
-# ---- NUT BAM: bo goc mem, gradient, bong nhe, nhac len khi re chuot, an xuong khi bam ----
-L = ':root[data-theme="light"] '
+# ---- NUT BAM: sua dung selector html[data-theme="light"] (khong co dau cach sau html) de tong sang sac net ----
+LT = 'html[data-theme="light"] '
 BUTTONS_CSS = (
-    # vien/nen nut phu o nen sang: doi tu nau am sang xam xanh lanh
-    'html:root[data-theme="light"]{--btn-line:rgba(51,65,85,.26);--btn-fill:rgba(51,65,85,.035);--btn-fill-hover:rgba(37,99,235,.07)}\n'
-    # nut phu (.ws-btn, .s-btn-ghost): nen bac nhe, vien mong, bong 1px
-    'html .ws-btn:not(.tm-icon),html .s-btn-ghost{border-radius:10px;font-weight:500;'
-    'background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-color:rgba(148,163,184,.26);color:#d5dce8;'
-    'box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.05);transition:transform .15s,box-shadow .15s,border-color .15s,color .15s,background .15s}\n'
-    'html ' + L + '.ws-btn:not(.tm-icon),html ' + L + '.s-btn-ghost{background:linear-gradient(180deg,#ffffff,#f1f4f9);'
-    'border-color:rgba(100,116,139,.32);color:#334155;box-shadow:0 1px 2px rgba(15,23,42,.06),inset 0 1px 0 #fff}\n'
-    'html .ws-btn:not(.tm-icon):hover,html .s-btn-ghost:hover{transform:translateY(-1px);border-color:#60a5fa;color:#bfdbfe;'
-    'box-shadow:0 4px 12px -4px rgba(37,99,235,.45)}\n'
-    'html ' + L + '.ws-btn:not(.tm-icon):hover,html ' + L + '.s-btn-ghost:hover{color:#1d4ed8;border-color:#93c5fd;'
-    'background:linear-gradient(180deg,#ffffff,#eaf1fe);box-shadow:0 4px 12px -5px rgba(37,99,235,.35)}\n'
-    'html .ws-btn:not(.tm-icon):active,html .s-btn-ghost:active{transform:translateY(0);box-shadow:none}\n'
-    # nut phu dang "chinh" (.ws-btn.primary): nen xanh nhat
-    'html .ws-btn.primary{background:linear-gradient(180deg,rgba(59,130,246,.22),rgba(59,130,246,.10));border-color:rgba(96,165,250,.55);color:#dbeafe}\n'
-    'html ' + L + '.ws-btn.primary{background:linear-gradient(180deg,#eff5ff,#dbe8fe);border-color:#93c5fd;color:#1e40af}\n'
-    'html .ws-btn.danger:hover{border-color:#f87171;color:#f87171;box-shadow:0 4px 12px -5px rgba(239,68,68,.45)}\n'
-    # nut icon tren thanh tren (chuong, am thanh, sang/toi, cai dat)
-    'html .hud-icon-btn{border-radius:11px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));'
-    'border-color:rgba(148,163,184,.24);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s,border-color .15s,color .15s}\n'
-    'html ' + L + '.hud-icon-btn{background:linear-gradient(180deg,#ffffff,#eef2f7);border-color:rgba(100,116,139,.28);color:#475569;'
-    'box-shadow:0 1px 2px rgba(15,23,42,.06),inset 0 1px 0 #fff}\n'
-    'html .hud-icon-btn:hover{transform:translateY(-1px);color:#60a5fa;border-color:#60a5fa;box-shadow:0 4px 12px -5px rgba(37,99,235,.5)}\n'
-    'html ' + L + '.hud-icon-btn:hover{color:#2563eb;border-color:#93c5fd}\n'
-    # vien sang khi chon bang ban phim (de nhin, de dung)
-    'html .ws-btn:focus-visible,html .s-btn:focus-visible,html .s-btn-ghost:focus-visible,html .hud-icon-btn:focus-visible'
-    '{outline:none;box-shadow:0 0 0 3px rgba(59,130,246,.45)}\n'
+    # token nut & nen cho tong sang va tong toi
+    'html[data-theme="light"]{--bg:#f1f5f9;--bg2:#ffffff;--bg3:#e9eef5;--border:#dbe3ee;'
+    '--text:#0f172a;--text2:#334155;--text3:#64748b;--btn-line:#cbd5e1;--btn-fill:#ffffff;--btn-fill-hover:#eff6ff}\n'
+    'html:root{--btn-line:rgba(148,163,184,.36);--btn-fill:rgba(30,41,59,.85);--btn-fill-hover:rgba(51,65,85,.95)}\n'
+    # nut phu (.ws-btn, .s-btn-ghost, .gcard-btn.ghost, .mp-btn): tong toi
+    'html .ws-btn:not(.tm-icon),html .s-btn-ghost,html .gcard-btn.ghost,html .mp-btn:not(.primary){border-radius:10px;font-weight:600;'
+    'background:linear-gradient(180deg,#243147 0%,#1a2436 100%);border:1px solid rgba(148,163,184,.38);color:#f1f5f9;'
+    'box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .15s,box-shadow .15s,border-color .15s,color .15s,background .15s}\n'
+    'html .ws-btn:not(.tm-icon):hover,html .s-btn-ghost:hover,html .gcard-btn.ghost:hover,html .mp-btn:not(.primary):hover{transform:translateY(-1px);'
+    'border-color:#60a5fa;color:#ffffff;background:linear-gradient(180deg,#2d3d57 0%,#1f2b40 100%);box-shadow:0 4px 12px -4px rgba(59,130,246,.45)}\n'
+    # nut phu: tong sang (vien xam xanh ro, nen trang xam, chu dam #1e293b)
+    + LT + '.ws-btn:not(.tm-icon),' + LT + '.s-btn-ghost,' + LT + '.gcard-btn.ghost,' + LT + '.mp-btn:not(.primary){'
+    'background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border-color:#cbd5e1;color:#1e293b;'
+    'box-shadow:0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 #ffffff}\n'
+    + LT + '.ws-btn:not(.tm-icon):hover,' + LT + '.s-btn-ghost:hover,' + LT + '.gcard-btn.ghost:hover,' + LT + '.mp-btn:not(.primary):hover{'
+    'color:#1d4ed8;border-color:#3b82f6;background:linear-gradient(180deg,#ffffff 0%,#eff6ff 100%);box-shadow:0 4px 12px -4px rgba(37,99,235,.28)}\n'
+    'html .ws-btn:not(.tm-icon):active,html .s-btn-ghost:active,html .gcard-btn.ghost:active,html .mp-btn:not(.primary):active{transform:translateY(0);box-shadow:inset 0 1px 2px rgba(15,23,42,.12)}\n'
+    'html .ws-btn:disabled,html .s-btn-ghost:disabled{opacity:.52;box-shadow:none;transform:none;cursor:not-allowed}\n'
+    # nut chinh dang .ws-btn.primary (vuot specificity cua nut phu o ca 2 tong) + #wsNew + .ag-save-btn
+    'html .ws-btn.primary:not(.tm-icon),html #wsNew,html .ag-save-btn,html .agent-editor .ag-save-btn{'
+    'background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);border:1px solid #3b82f6;color:#ffffff;font-weight:600;'
+    'box-shadow:0 4px 12px -3px rgba(37,99,235,.48),inset 0 1px 0 rgba(255,255,255,.22)}\n'
+    'html .ws-btn.primary:not(.tm-icon):hover,html #wsNew:hover,html .ag-save-btn:hover,html .agent-editor .ag-save-btn:hover{'
+    'filter:brightness(1.08);color:#ffffff;border-color:#60a5fa;background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);box-shadow:0 6px 16px -4px rgba(37,99,235,.58)}\n'
+    + LT + '.ws-btn.primary:not(.tm-icon),' + LT + '#wsNew,' + LT + '.ag-save-btn,' + LT + '.agent-editor .ag-save-btn{'
+    'background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);border:1px solid #1d4ed8;color:#ffffff;'
+    'box-shadow:0 4px 12px -3px rgba(37,99,235,.45),inset 0 1px 0 rgba(255,255,255,.22)}\n'
+    + LT + '.ws-btn.primary:not(.tm-icon):hover,' + LT + '#wsNew:hover,' + LT + '.ag-save-btn:hover,' + LT + '.agent-editor .ag-save-btn:hover{'
+    'filter:brightness(1.08);color:#ffffff;border-color:#1e40af;background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%)}\n'
+    # nut nguy hiem (xoa/thu hoi)
+    'html .ws-btn.danger:not(.tm-icon),html .ws-btn.tm-danger:not(.tm-icon){color:#fca5a5;border-color:rgba(248,113,113,.42);background:rgba(127,29,29,.22)}\n'
+    'html .ws-btn.danger:not(.tm-icon):hover,html .ws-btn.tm-danger:not(.tm-icon):hover{background:rgba(220,38,38,.28);color:#ffffff;border-color:#f87171;box-shadow:0 4px 12px -5px rgba(239,68,68,.45)}\n'
+    + LT + '.ws-btn.danger:not(.tm-icon),' + LT + '.ws-btn.tm-danger:not(.tm-icon){color:#b91c1c;border-color:#fca5a5;background:linear-gradient(180deg,#ffffff,#fff1f2)}\n'
+    + LT + '.ws-btn.danger:not(.tm-icon):hover,' + LT + '.ws-btn.tm-danger:not(.tm-icon):hover{color:#991b1b;border-color:#ef4444;background:#ffe4e6}\n'
+    # nut icon tren thanh tren, nut chon Brain va nut icon trong workspace (.ws-ico)
+    'html .hud-icon-btn,html .bp-btn,html .ws-ico{border-radius:11px;background:linear-gradient(180deg,#1e293b 0%,#151e2e 100%);'
+    'border:1px solid rgba(148,163,184,.30);color:#e2e8f0;box-shadow:0 1px 2px rgba(0,0,0,.28);transition:transform .15s,box-shadow .15s,border-color .15s,color .15s,background .15s}\n'
+    'html .bp-btn,html .ws-ico{border-radius:9px}\n'
+    + LT + '.hud-icon-btn,' + LT + '.bp-btn,' + LT + '.ws-ico{background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border-color:#cbd5e1;color:#1e293b;'
+    'box-shadow:0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 #ffffff}\n'
+    'html .hud-icon-btn:hover,html .bp-btn:hover,html .ws-ico:hover{transform:translateY(-1px);color:#93c5fd;border-color:#60a5fa;box-shadow:0 4px 12px -4px rgba(37,99,235,.45)}\n'
+    + LT + '.hud-icon-btn:hover,' + LT + '.bp-btn:hover,' + LT + '.ws-ico:hover{color:#1d4ed8;border-color:#3b82f6;background:linear-gradient(180deg,#ffffff 0%,#eff6ff 100%)}\n'
+    # vien sang khi chon bang ban phim
+    'html .ws-btn:focus-visible,html .s-btn:focus-visible,html .s-btn-ghost:focus-visible,html .hud-icon-btn:focus-visible,html .bp-btn:focus-visible,html .ws-ico:focus-visible'
+    '{outline:none;box-shadow:0 0 0 3px rgba(59,130,246,.42)}\n'
 )
-NEUTRALS = {  # nen am mau nga -> nen lanh anh bac
-    '--bg: #fbf9f7;': '--bg: #f4f6f9;',
+# ---- LAM DEP TONG THE GIAO DIEN (thanh tren, tab, the cong su, bong chat, khung nhap, o nhap, thanh cuon) ----
+POLISH_CSS = (
+    'html .hud-top{background:rgba(15,23,42,.88);backdrop-filter:blur(10px);border-bottom:1px solid rgba(148,163,184,.16)}\n'
+    + LT + '.hud-top{background:rgba(255,255,255,.92);border-bottom:1px solid #e2e8f0}\n'
+    + LT + '.ws-left,' + LT + '.ws-right{background:#f8fafc;border-color:#e2e8f0}\n'
+    'html .ws-seg{background:rgba(15,23,42,.65);padding:3px;border-radius:11px;border:1px solid rgba(148,163,184,.22);gap:4px}\n'
+    'html .ws-seg button{border:1px solid transparent;border-radius:8px;color:#94a3b8;font-weight:600;transition:all .15s}\n'
+    'html .ws-seg button:hover{color:#f1f5f9;background:rgba(255,255,255,.06);border-color:transparent}\n'
+    'html .ws-seg button.on{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#ffffff;border-color:#3b82f6;box-shadow:0 2px 8px -2px rgba(37,99,235,.55)}\n'
+    + LT + '.ws-seg{background:#e2e8f0;border-color:#cbd5e1}\n'
+    + LT + '.ws-seg button{color:#475569}\n'
+    + LT + '.ws-seg button:hover{color:#0f172a;background:rgba(255,255,255,.55);border-color:transparent}\n'
+    + LT + '.ws-seg button.on{background:#ffffff;color:#1d4ed8;border-color:#bfdbfe;box-shadow:0 1px 4px rgba(15,23,42,.12)}\n'
+    'html .cside-tab{color:#94a3b8;border-radius:9px;font-weight:600}\n'
+    'html .cside-tab.active{background:rgba(37,99,235,.22);border-color:rgba(96,165,250,.45);color:#93c5fd}\n'
+    + LT + '.cside-tab{color:#475569}\n'
+    + LT + '.cside-tab.active{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}\n'
+    'html .ws-item{border-radius:12px;transition:all .15s;border:1px solid transparent}\n'
+    'html .ws-item:hover{background:rgba(255,255,255,.05);border-color:rgba(148,163,184,.16)}\n'
+    'html .ws-item.on{background:linear-gradient(90deg,rgba(37,99,235,.24) 0%,rgba(30,41,59,.72) 100%);'
+    'border-color:rgba(96,165,250,.48);box-shadow:inset 3px 0 0 #3b82f6,0 4px 12px -6px rgba(37,99,235,.4);color:#f8fafc}\n'
+    + LT + '.ws-item:hover{background:#ffffff;border-color:#e2e8f0}\n'
+    + LT + '.ws-item.on{background:linear-gradient(90deg,#eff6ff 0%,#ffffff 100%);'
+    'border-color:#60a5fa;box-shadow:inset 3px 0 0 #2563eb,0 2px 10px -4px rgba(37,99,235,.22);color:#0f172a}\n'
+    'html .msg-user .bubble{border-radius:16px 16px 4px 16px;padding:10px 15px;'
+    'background:linear-gradient(135deg,rgba(37,99,235,.32),rgba(59,130,246,.2));border-color:rgba(96,165,250,.45);color:#f8fafc}\n'
+    + LT + '.msg-user .bubble{background:linear-gradient(135deg,#dbeafe 0%,#eff6ff 100%);border-color:#93c5fd;color:#0f172a}\n'
+    'html .msg-javis .bubble{border-radius:4px 16px 16px 16px;background:#111c33;border-color:rgba(148,163,184,.18)}\n'
+    + LT + '.msg-javis .bubble{background:#ffffff;border-color:#e2e8f0;box-shadow:0 2px 12px -4px rgba(15,23,42,.08)}\n'
+    'html .hud-voice{border-radius:20px;background:#111c33;border-color:rgba(148,163,184,.28);'
+    'box-shadow:0 8px 24px -10px rgba(0,0,0,.55);transition:border-color .15s,box-shadow .15s}\n'
+    + LT + '.hud-voice{background:#ffffff;border-color:#cbd5e1;box-shadow:0 4px 18px -6px rgba(15,23,42,.12)}\n'
+    'html .hud-voice:focus-within{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.16),0 6px 20px -8px rgba(37,99,235,.22)}\n'
+    'html .ws-form input,html .ws-form textarea,html .ws-form select,html .ws-search,html .ws-group,html .js-input{'
+    'border-radius:10px;border:1px solid rgba(148,163,184,.32);background:#151e2e;color:#f1f5f9;transition:border-color .15s,box-shadow .15s}\n'
+    'html .ws-form input,html .ws-form textarea,html .ws-form select,html .js-input{padding:8px 11px}\n'
+    + LT + '.ws-form input,' + LT + '.ws-form textarea,' + LT + '.ws-form select,' + LT + '.ws-search,' + LT + '.ws-group,' + LT + '.js-input{'
+    'background:#ffffff;border-color:#cbd5e1;color:#0f172a}\n'
+    'html .ws-form input:focus,html .ws-form textarea:focus,html .ws-form select:focus,html .ws-search:focus,html .ws-group:focus,html .js-input:focus{'
+    'outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.16)}\n'
+    '::-webkit-scrollbar{width:7px;height:7px}\n'
+    '::-webkit-scrollbar-thumb{background:rgba(148,163,184,.35);border-radius:999px}\n'
+    '::-webkit-scrollbar-thumb:hover{background:rgba(100,116,139,.6)}\n'
+)
+NEUTRALS = {  # nen am mau nga -> nen xam bac sach sang hien dai
+    '--bg: #fbf9f7;': '--bg: #f1f5f9;',
     '--bg: #0e0e16;': '--bg: #0b0f17;', '--bg2: #181822;': '--bg2: #141a24;', '--bg3: #22222e;': '--bg3: #1e2633;',
     '--border: #36364c;': '--border: #334155;',
     '--scene-glow: #503752;': '--scene-glow: #1e3a5f;',
@@ -232,11 +294,11 @@ _theme = ('\n/* NAMANH.OS theme */\n:root{--nm-grad-btn:' + GRAD_BTN + '}\n'
           ':root[data-theme="light"] .brand-text,:root[data-theme="light"] .rail-brand-text{background:' + GRAD_TEXT_LIGHT + ';-webkit-background-clip:text;background-clip:text;color:transparent}\n'
           '.rail-brand-text i{-webkit-text-fill-color:transparent}\n'
           + SIDEBAR_CSS +
-          '' 
-          + BUTTONS_CSS
-          # nut chinh: gradient xanh, bo goc, bong xanh, nhac len khi re chuot, an xuong khi bam
+          BUTTONS_CSS +
+          POLISH_CSS
+          # nut chinh: gradient xanh, bo goc, chu trang ro net, bong xanh, nhac len khi re chuot, an xuong khi bam
           + (', '.join(_rad) + '{border-radius:10px}\n' if _rad else '')
-          + (_btn + '{font-weight:600;letter-spacing:.1px;box-shadow:0 6px 16px -6px rgba(37,99,235,.6),inset 0 1px 0 rgba(255,255,255,.25);'
+          + (_btn + '{color:#ffffff;font-weight:600;letter-spacing:.1px;box-shadow:0 6px 16px -6px rgba(37,99,235,.6),inset 0 1px 0 rgba(255,255,255,.25);'
              'transition:transform .15s,box-shadow .15s,filter .15s}\n' if _btn else '') +
           (', '.join(x + ':hover' for x in _hov) + '{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(37,99,235,.7),inset 0 1px 0 rgba(255,255,255,.3)}\n' if _hov else '') +
           (', '.join(x + ':active' for x in _hov) + '{transform:translateY(0);filter:brightness(.97);box-shadow:0 3px 8px -4px rgba(37,99,235,.6)}\n' if _hov else ''))
