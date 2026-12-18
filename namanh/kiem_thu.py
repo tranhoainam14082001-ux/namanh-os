@@ -72,6 +72,36 @@ def _check_js_file(node_bin, path):
     return None
 
 
+def _kiem_cookie_theo_cong(path):
+    """Chay thu session_cookie_name() trong server/config.py: cong 7777 hoac khong dat -> ten cu, cong khac -> them _<cong>."""
+    import ast
+    try:
+        tree = ast.parse(path.read_bytes())
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'session_cookie_name')
+        ns = {'os': os, 're': re}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(path), 'exec'), ns)
+    except Exception as exc:
+        return [f'server/config.py khong co ham session_cookie_name() chay duoc: {exc!r}']
+    errs = []
+    saved = os.environ.get('JAVIS_PORT')
+    try:
+        for val, want in ((None, 'javis_session'), ('', 'javis_session'), ('7777', 'javis_session'),
+                          ('7778', 'javis_session_7778'), (' 07778 ', 'javis_session_7778'), ('abc', 'javis_session')):
+            if val is None:
+                os.environ.pop('JAVIS_PORT', None)
+            else:
+                os.environ['JAVIS_PORT'] = val
+            got = ns['session_cookie_name']()
+            if got != want:
+                errs.append(f'session_cookie_name() voi JAVIS_PORT={val!r} tra {got!r}, can {want!r}')
+    finally:
+        if saved is None:
+            os.environ.pop('JAVIS_PORT', None)
+        else:
+            os.environ['JAVIS_PORT'] = saved
+    return errs
+
+
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent).resolve()
     cfg_path = root / 'namanh' / 'config.json'
@@ -115,7 +145,9 @@ def main():
             f'https://raw.githubusercontent.com/{owner}/{repo}/{branch}',
             '_AUTOSTART_NAME = "NAMANH.OS"',
             '@app.get("/health")',
+            'cfgmod.session_cookie_name()',
         ]),
+        ('server/config.py', ['def session_cookie_name']),
         ('server/update_state.py', ['[:4]']),
         ('dashboard/i18n/index.js', ['Promise.resolve(GOC)']),
         ('dashboard/index.html', ['NAMANH.OS']),
@@ -136,6 +168,20 @@ def main():
         for m in markers:
             if m not in content:
                 errors.append(f'Thieu dau va {m!r} trong {rel}')
+
+    # 4a. Cookie phien dang nhap theo cong (song_song.py): Javis goc (7777) va NAMANH.OS (7778) tren cung may khong
+    # duoc dung chung cookie, neu khong dang nhap ben nay se lam mat phien ben kia.
+    for rel in ('server/main.py', 'server/routes/graph.py', 'server/routes/resources.py'):
+        p = root / rel
+        if not p.is_file():
+            continue
+        for n, line in enumerate(_read_text(p).splitlines(), 1):
+            if re.search(r"""["']javis_session["']""", line) and not line.lstrip().startswith('#'):
+                errors.append(f'Con ten cookie co dinh "javis_session" o {rel}:{n} (hai ban dang nhap de nhau)')
+                break
+    cfg_py = root / 'server' / 'config.py'
+    if cfg_py.is_file():
+        errors.extend(_kiem_cookie_theo_cong(cfg_py))
 
     mac_boot = root / 'packaging/macos/bootstrap.sh'
     if mac_boot.is_file():

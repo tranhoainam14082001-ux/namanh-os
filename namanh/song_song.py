@@ -14,8 +14,12 @@ Javis goc (cong 7777, chatbot Zalo/Telegram qua ngrok) lan NAMANH.OS: trinh cai 
        -> doc them JAVIS_PORT trong .env; trinh cai thay cong 7777 do app KHAC giu thi chon cong trong ke tiep
           (7778...) va ghi vao .env, KHONG tat app do.
   4. Muc tu khoi dong "JavisOS" va tac vu "JavisOS Watchdog" trung ten -> "NAMANH.OS", "NAMANH.OS Watchdog".
+  5. Cookie phien dang nhap "javis_session": trinh duyet gan cookie theo TEN MAY chu khong theo cong, nen
+     localhost:7777 (Javis goc) va localhost:7778 (NAMANH.OS) dung chung 1 cookie, dang nhap ben nay xoa phien ben kia
+     (19/12/2026: security_log.jsonl cua hai ban co cac lan login_ok xen ke nhau cach vai giay)
+       -> ten cookie theo cong: 7777 (hoac khong dat JAVIS_PORT) giu "javis_session", cong khac them duoi _<cong>.
 
-May khong co Javis goc: van cong 7777, moi thu nhu cu.
+May khong co Javis goc: van cong 7777, moi thu nhu cu (ten cookie giu nguyen, khach khong phai dang nhap lai).
 Ma goc doi cho nao ma khong tim thay doan can sua: dung build (Action bao loi, nhanh main giu ban cu).
 """
 import pathlib, re, sys
@@ -117,6 +121,26 @@ if ($others.Count) {
 '''
 
 
+# Ham dua vao server/config.py (truoc gate_active). Doc JAVIS_PORT luc GOI (khong luc nap module) vi .env chi
+# duoc nap vao moi truong trong main.py.
+COOKIE_FN = r'''def session_cookie_name() -> str:
+    """Session cookie name, per port (NAMANH.OS: namanh/song_song.py).
+
+    Browsers scope cookies by HOST, not by port: Javis OS (localhost:7777) and NAMANH.OS (localhost:7778) both set
+    "javis_session", so signing in to one signs the other out. Port 7777 (or no JAVIS_PORT) keeps the original
+    name; any other port gets a "_<port>" suffix so two copies on one machine stay signed in side by side.
+    """
+    digits = re.sub(r"\D", "", os.getenv("JAVIS_PORT", "") or "").lstrip("0")
+    return "javis_session" if digits in ("", "7777") else "javis_session_" + digits
+
+
+'''
+
+# File doc/ghi cookie phien -> ten module cau hinh trong file do (main.py, graph.py: cfgmod; resources.py: config)
+COOKIE_FILES = (('server/main.py', 'cfgmod'), ('server/routes/graph.py', 'cfgmod'), ('server/routes/resources.py', 'config'))
+COOKIE_LITERAL = re.compile(r"""["']javis_session["']""")
+
+
 def sub(root, rel, old, new, regex=False, done=None):
     """Thay old -> new trong file. done: chuoi chi co sau khi da sua (de chay lai khong bao loi)."""
     p = root / rel
@@ -136,6 +160,29 @@ def sub(root, rel, old, new, regex=False, done=None):
 
 def crlf(s):
     return s.replace('\r\n', '\n').replace('\n', '\r\n')
+
+
+def cookie_theo_cong(root):
+    """Cookie phien dang nhap rieng cho tung cong: 7778 -> javis_session_7778, 7777 giu nguyen (xem COOKIE_FN)."""
+    sub(root, 'server/config.py', 'def gate_active():', COOKIE_FN + 'def gate_active():', done='def session_cookie_name')
+    for rel, mod in COOKIE_FILES:
+        p = root / rel
+        if not p.exists():
+            continue
+        goi = f'{mod}.session_cookie_name()'
+        t = p.read_bytes().decode('utf-8')
+        # Chi doi dung 3 cach dung quen thuoc cua tac gia (doc, dat, xoa cookie); cho nao la se bi bat o buoc duoi.
+        t2 = (t.replace('.cookies.get("javis_session"', f'.cookies.get({goi}')
+               .replace('.set_cookie("javis_session"', f'.set_cookie({goi}')
+               .replace('.delete_cookie("javis_session"', f'.delete_cookie({goi}'))
+        if rel == 'server/main.py' and goi not in t2:
+            sys.exit(f'song_song.py: khong tim thay cho doc cookie phien trong {rel} (tac gia da doi code?)')
+        con = [l.strip() for l in t2.splitlines() if COOKIE_LITERAL.search(l) and not l.lstrip().startswith('#')]
+        if con:
+            sys.exit(f'song_song.py: con cho dung ten cookie "javis_session" co dinh trong {rel} '
+                     f'(tac gia them cach dung moi?): {con[0][:90]!r}')
+        if t2 != t:
+            p.write_bytes(t2.encode('utf-8'))
 
 
 def main(root):
@@ -171,6 +218,9 @@ def main(root):
     sub(root, 'server/main.py', '_AUTOSTART_NAME = "JavisOS"', f'_AUTOSTART_NAME = "{AUTOSTART}"')
     sub(root, 'javis-watchdog.ps1', '$TaskName = "JavisOS Watchdog"', f'$TaskName = "{WATCHDOG}"')
     sub(root, 'server/windows_watchdog.py', 'TASK_NAME = "JavisOS Watchdog"', f'TASK_NAME = "{WATCHDOG}"')
+
+    # 5: cookie phien dang nhap theo cong (de ca hai ban dang nhap cung luc tren mot trinh duyet)
+    cookie_theo_cong(root)
     print('song_song.py: NAMANH.OS chay duoc song song voi Javis OS goc.')
 
 
