@@ -3,5 +3,7 @@
   "repo": "namanh-os",
   "branch": "main",
   "upstream": "https://git.javisos.com/javis-os.git",
-  "license_them": "Copyright (c) 2026 Trần Hoài Nam (NAMANH.OS)"
+  "license_them": "Copyright (c) 2026 Trần Hoài Nam (NAMANH.OS)",
+  "license_cutoff_ts": 1797633600,
+  "license_api_url": ""
 }
