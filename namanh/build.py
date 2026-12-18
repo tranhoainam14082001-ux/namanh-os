@@ -70,6 +70,11 @@ def main():
     if t2 == t: sys.exit('Khong sua duoc server/update_state.py (tac gia da doi code?) - can kiem tra lai build.py')
     us.write_text(t2, encoding='utf-8')
 
+    # 3b. Chay song song voi Javis OS goc tren cung may (cong, ten tu khoi dong, khong tat nham nhau)
+    r = subprocess.run([sys.executable, str(NM / 'song_song.py'), str(ROOT)], text=True, capture_output=True)
+    print(r.stdout.strip())
+    if r.returncode != 0: print(r.stderr); sys.exit('song_song.py that bai')
+
     # 4. Trinh cai: them buoc bat tu cap nhat moi dem
     add_line('install.ps1', "\n# NAMANH.OS: tu cap nhat moi dem\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1') }\n")
     add_line('install.sh', '\n# NAMANH.OS: tu cap nhat moi dem\n[ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true\n')
