@@ -553,6 +553,12 @@ else
   echo "       Then:  cloudflared tunnel --url http://localhost:$PORT"
 fi
 
+# NAMANH.OS: gan git cho ban ZIP (neu may co Git va thu muc chua co .git)
+if [ ! -d "$(dirname "$0")/.git" ] && [ -f "$(dirname "$0")/namanh/ho_tro_cap_nhat.py" ]; then
+  _PY_GIT="$(dirname "$0")/.venv/bin/python"; [ -x "$_PY_GIT" ] || _PY_GIT="python3"
+  "$_PY_GIT" "$(dirname "$0")/namanh/ho_tro_cap_nhat.py" attach-git "$(dirname "$0")" >/dev/null 2>&1 || true
+fi
+
 # NAMANH.OS: tu cap nhat moi dem
 [ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true
 

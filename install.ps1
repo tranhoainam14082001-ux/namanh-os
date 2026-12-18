@@ -408,6 +408,13 @@ Line ""
 Line "  Mo: http://localhost:$Port"
 Line ""
 
+# NAMANH.OS: gan git cho ban ZIP (neu may co Git va thu muc chua co .git)
+if (-not (Test-Path (Join-Path $PSScriptRoot '.git')) -and (Test-Path (Join-Path $PSScriptRoot 'namanh\ho_tro_cap_nhat.py'))) {
+  $pyGit = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+  if (-not (Test-Path $pyGit)) { $pyGit = 'python' }
+  & $pyGit (Join-Path $PSScriptRoot 'namanh\ho_tro_cap_nhat.py') attach-git $PSScriptRoot | Out-Null
+}
+
 # NAMANH.OS: tu cap nhat moi dem
 if (Test-Path (Join-Path $PSScriptRoot 'namanh\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\cai-tu-cap-nhat.ps1') }
 
