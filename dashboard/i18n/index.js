@@ -180,7 +180,7 @@
     var luot = ++_luot;
     var luu = ma || _doc_luu();
     _da_chon = !!luu;
-    var chon = luu ? Promise.resolve(luu) : _doan_tu_trinh_duyet();
+    var chon = luu ? Promise.resolve(luu) : Promise.resolve(GOC);   // NAMANH.OS: mac dinh tieng Viet
     return chon.then(function (lang) {
       var cho = [_tai(GOC), lang !== GOC ? _tai(DU_PHONG) : Promise.resolve({})];
       if (lang !== GOC && lang !== DU_PHONG) cho.push(_thu(lang));   // null = no such dictionary
