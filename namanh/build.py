@@ -90,6 +90,24 @@ def main():
     add_line('install.sh', '\n# NAMANH.OS: bieu tuong Desktop\n[ -f "$(dirname "$0")/namanh/tao-loi-tat.sh" ] && bash "$(dirname "$0")/namanh/tao-loi-tat.sh" || true\n',
              marker='NAMANH.OS: bieu tuong Desktop')
 
+    # 4c. Khach tai file ZIP (Code -> Download ZIP): ban ZIP khong co .git nen khong tu cap nhat, va setup.bat goc
+    # doi Python co san. Dat CAI-DAT-NAMANH.bat o ngoai cung: bam dup la chay lenh cai mot dong (tu cai Git,
+    # git clone ve %USERPROFILE%\namanh, chay install.ps1). setup.bat chay tu ban ZIP (khong co .git) cung chuyen sang do.
+    # Doc/ghi bang byte de giu CRLF: file .bat doi sang LF thi cmd.exe co the doc sai nhan goto.
+    bat = (NM / 'CAI-DAT-NAMANH.bat').read_bytes().replace(b'{{OWNER}}', OWNER.encode()).replace(b'{{REPO}}', REPO.encode())
+    (ROOT / 'CAI-DAT-NAMANH.bat').write_bytes(bat)
+    sb = ROOT / 'setup.bat'
+    if sb.exists():
+        b = sb.read_bytes()
+        nl = b'\r\n' if b'\r\n' in b else b'\n'
+        cd = b'cd /d "%~dp0"' + nl
+        if b'NAMANH.OS: ban ZIP' not in b:
+            if cd not in b: sys.exit('Khong tim thay dong cd /d trong setup.bat - can kiem tra lai build.py')
+            b = b.replace(cd, cd + b'REM NAMANH.OS: ban ZIP (khong co .git) -> cai ban day du, tu cap nhat duoc' + nl
+                          + b'if not exist "%~dp0.git\\" (' + nl + b'  call "%~dp0CAI-DAT-NAMANH.bat"' + nl
+                          + b'  exit /b' + nl + b')' + nl, 1)
+            sb.write_bytes(b)
+
     # 4b. LICENSE: giu nguyen dong ban quyen cua tac gia goc (dieu kien MIT), them dong cua chu NAMANH.OS ngay duoi
     add_license_line(CFG.get('license_them', ''))
 
