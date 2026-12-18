@@ -19,3 +19,11 @@ $vpy = Join-Path $Dir '.venv\Scripts\python.exe'
 if (Test-Path $vpy) { & $vpy -m pip install --quiet --prefer-binary -r requirements.txt }
 if (Test-Path 'start-javis.vbs') { Start-Process 'wscript.exe' -ArgumentList "//nologo `"$(Join-Path $Dir 'start-javis.vbs')`"" -WorkingDirectory $Dir }
 Say "Da cap nhat: $old -> $(Get-Content VERSION)"
+
+# May cai tu ban chua co bieu tuong Desktop: tao MOT lan. Ghi dau vao tao-loi-tat.log (git bo qua *.log) de nguoi
+# dung da xoa bieu tuong thi dem sau khong bi tao lai.
+$lt = Join-Path $Dir 'namanh\tao-loi-tat.ps1'
+$mark = Join-Path $Dir 'namanh\tao-loi-tat.log'
+if ((Test-Path $lt) -and -not (Test-Path $mark)) {
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt | Out-Null   # tao-loi-tat.ps1 tu ghi $mark
+}

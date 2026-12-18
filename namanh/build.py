@@ -73,6 +73,9 @@ def main():
     # 4. Trinh cai: them buoc bat tu cap nhat moi dem
     add_line('install.ps1', "\n# NAMANH.OS: tu cap nhat moi dem\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1') }\n")
     add_line('install.sh', '\n# NAMANH.OS: tu cap nhat moi dem\n[ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true\n')
+    # 4a. Windows: bieu tuong NAMANH.OS tren Desktop va Start Menu
+    add_line('install.ps1', "\n# NAMANH.OS: bieu tuong Desktop\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\tao-loi-tat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\tao-loi-tat.ps1') }\n",
+             marker='NAMANH.OS: bieu tuong Desktop')
 
     # 4b. LICENSE: giu nguyen dong ban quyen cua tac gia goc (dieu kien MIT), them dong cua chu NAMANH.OS ngay duoi
     add_license_line(CFG.get('license_them', ''))
@@ -98,11 +101,11 @@ def patch(rel, old, new):
     p.write_text(t.replace(old, new), encoding='utf-8')
 
 
-def add_line(rel, text):
+def add_line(rel, text, marker='NAMANH.OS: tu cap nhat'):
     p = ROOT / rel
     if p.exists():
         t = p.read_text(encoding='utf-8')
-        if 'NAMANH.OS: tu cap nhat' not in t: p.write_text(t.rstrip('\n') + '\n' + text, encoding='utf-8')
+        if marker not in t: p.write_text(t.rstrip('\n') + '\n' + text, encoding='utf-8')
 
 
 def add_license_line(line):
