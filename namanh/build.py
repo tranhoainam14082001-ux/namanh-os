@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""
+Dung ban NAMANH.OS tu ban Javis OS moi nhat + lop ao trong thu muc namanh/.
+GitHub Action (namanh-sync.yml) chay file nay moi ngay va moi khi ban sua thu muc namanh/,
+roi day ket qua len nhanh main. Moi may cai NAMANH.OS cap nhat tu nhanh main do.
+
+Chay tay (de thu):  python namanh/build.py [--upstream <thu-muc-javis-os-da-tai>]
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+NM = ROOT / 'namanh'
+CFG = json.loads((NM / 'config.json').read_text(encoding='utf-8'))
+OWNER, REPO, BRANCH = CFG['github_owner'], CFG['repo'], CFG.get('branch', 'main')
+UPSTREAM_URL = CFG.get('upstream', 'https://git.javisos.com/javis-os.git')
+KEEP = {'.git', 'namanh'}                      # khong bao gio xoa
+OUR_WORKFLOW = 'namanh-sync.yml'
+
+
+def sh(*a, **k):
+    return subprocess.run(a, check=True, text=True, capture_output=True, **k).stdout.strip()
+
+
+def main():
+    args = sys.argv[1:]
+    up = pathlib.Path(args[args.index('--upstream') + 1]) if '--upstream' in args else None
+    tmp = None
+    if up is None:
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        up = tmp / 'javis-os'
+        print('Tai Javis OS moi nhat:', UPSTREAM_URL)
+        sh('git', 'clone', '--depth', '1', '--branch', 'main', UPSTREAM_URL, str(up))
+    up_version = (up / 'VERSION').read_text(encoding='utf-8').strip()
+
+    # 1. Thay toan bo ma bang ban goc moi nhat (giu .git va namanh/)
+    for p in ROOT.iterdir():
+        if p.name in KEEP: continue
+        if p.name == '.github':
+            for f in (p / 'workflows').glob('*') if (p / 'workflows').exists() else []:
+                if f.name != OUR_WORKFLOW: f.unlink()
+            for f in p.iterdir():
+                if f.name != 'workflows': shutil.rmtree(f) if f.is_dir() else f.unlink()
+            continue
+        shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    for p in up.iterdir():
+        if p.name in ('.git',): continue
+        dst = ROOT / p.name
+        if p.name == '.github':
+            for f in p.iterdir():
+                if f.name == 'workflows': continue      # bo workflow phat hanh cua tac gia (can tai khoan cua ho)
+                shutil.copytree(f, dst / f.name, symlinks=True) if f.is_dir() else shutil.copy2(f, dst / f.name)
+            continue
+        shutil.copytree(p, dst, symlinks=True) if p.is_dir() and not p.is_symlink() else shutil.copy2(p, dst, follow_symlinks=False)
+
+    # 2. Doi ten, mau, logo
+    r = subprocess.run([sys.executable, str(NM / 'namanh_rebrand.py'), str(ROOT)], text=True, capture_output=True)
+    print(r.stdout.strip())
+    if r.returncode not in (0, 10): print(r.stderr); sys.exit('Doi giao dien that bai')
+
+    # 3. Cap nhat lay tu kho GitHub cua ban thay vi kho cua tac gia
+    git_url = f'https://github.com/{OWNER}/{REPO}.git'
+    raw_url = f'https://raw.githubusercontent.com/{OWNER}/{REPO}/{BRANCH}'
+    patch('server/updater.py', 'return "https://git.javisos.com/javis-os.git", "main"', f'return "{git_url}", "{BRANCH}"')
+    patch('server/main.py', 'RELEASE_RAW = "https://git.javisos.com/javis-os/raw"', f'RELEASE_RAW = "{raw_url}"')
+    # So phien ban 4 phan: 0.758.0-12 (phan cuoi = so lan ban sua lop ao), de may nguoi dung biet co ban moi
+    us = ROOT / 'server' / 'update_state.py'
+    t = us.read_text(encoding='utf-8')
+    t2 = t.replace('.lstrip("vV"))[:3] if x.isdigit()]', '.lstrip("vV"))[:4] if x.isdigit()]') \
+          .replace('while len(parts) < 3:', 'while len(parts) < 4:').replace('return tuple(parts[:3])', 'return tuple(parts[:4])')
+    if t2 == t: sys.exit('Khong sua duoc server/update_state.py (tac gia da doi code?) - can kiem tra lai build.py')
+    us.write_text(t2, encoding='utf-8')
+
+    # 4. Trinh cai: them buoc bat tu cap nhat moi dem
+    add_line('install.ps1', "\n# NAMANH.OS: tu cap nhat moi dem\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1') }\n")
+    add_line('install.sh', '\n# NAMANH.OS: tu cap nhat moi dem\n[ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true\n')
+
+    # 5. README va so phien ban
+    readme = (NM / 'README.md').read_text(encoding='utf-8').replace('{{OWNER}}', OWNER).replace('{{REPO}}', REPO)
+    (ROOT / 'README.md').write_text(readme, encoding='utf-8')
+    try:
+        build_no = int(sh('git', 'rev-list', '--count', 'HEAD', '--', 'namanh', cwd=str(ROOT)) or 0)
+    except Exception:
+        build_no = 0
+    version = f'{up_version}-{max(build_no, 1)}'
+    (ROOT / 'VERSION').write_text(version + '\n', encoding='utf-8')
+    print('NAMANH.OS', version, '(Javis OS', up_version + ')')
+    if tmp: shutil.rmtree(tmp, ignore_errors=True)
+
+
+def patch(rel, old, new):
+    p = ROOT / rel
+    t = p.read_text(encoding='utf-8')
+    if old not in t and new not in t:
+        sys.exit(f'Khong tim thay cho can sua trong {rel} (tac gia da doi code?) - can kiem tra lai build.py')
+    p.write_text(t.replace(old, new), encoding='utf-8')
+
+
+def add_line(rel, text):
+    p = ROOT / rel
+    if p.exists():
+        t = p.read_text(encoding='utf-8')
+        if 'NAMANH.OS: tu cap nhat' not in t: p.write_text(t.rstrip('\n') + '\n' + text, encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

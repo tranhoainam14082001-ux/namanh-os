@@ -1,0 +1,46 @@
+# Moi ngay (va moi khi ban sua thu muc namanh/): lay Javis OS moi nhat, phu lop ao NAMANH.OS, day len nhanh main.
+# Moi may cai NAMANH.OS se cap nhat tu nhanh main nay.
+name: NAMANH.OS - dong bo va phat hanh
+
+on:
+  schedule:
+    - cron: "17 18 * * *"     # 01:17 sang gio Viet Nam, truoc gio may nguoi dung tu cap nhat (3:30)
+  push:
+    branches: [main]
+    paths: ["namanh/**"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: namanh-sync
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cai Pillow va font (ve logo)
+        run: |
+          pip install pillow
+          sudo apt-get install -y -qq fonts-dejavu-core >/dev/null || true
+      - name: Dung NAMANH.OS tu Javis OS moi nhat
+        run: python namanh/build.py
+      - name: Day len main neu co thay doi
+        run: |
+          git config user.name "namanh-bot"
+          git config user.email "namanh-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Khong co gi moi."
+          else
+            git commit -q -m "NAMANH.OS $(cat VERSION)"
+            git push
+          fi
