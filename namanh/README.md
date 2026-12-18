@@ -6,7 +6,17 @@ Trợ lý AI chạy 24/24 trên máy hoặc VPS của bạn: nhiều "nhân viê
 
 ## Cài đặt
 
-### Windows: dán một dòng, không cần cài gì trước
+### Windows: tải một file, bấm đúp là cài
+
+## [⬇️ Tải NAMANH.OS cho Windows](https://github.com/{{OWNER}}/{{REPO}}/releases/latest/download/NAMANH.OS-Setup.exe)
+
+1. Bấm link trên để tải **NAMANH.OS-Setup.exe**. Nếu trình duyệt hỏi, chọn **Giữ lại / Keep**.
+2. Bấm đúp vào file vừa tải. Nếu hiện bảng xanh *"Windows protected your PC"*, bấm **More info** rồi **Run anyway** (file chưa có chữ ký số nên Windows hỏi lại một lần).
+3. Đợi khoảng 5–10 phút. Windows hỏi quyền thì bấm **Yes**. Xong, NAMANH.OS tự mở và trên Desktop có biểu tượng **NAMANH.OS**.
+
+File này luôn cài bản mới nhất, và cài xong có thể xóa nó.
+
+### Windows: hoặc dán một dòng vào PowerShell
 
 1. Bấm phím **Windows**, gõ **PowerShell**, bấm Enter để mở cửa sổ PowerShell.
 2. Dán dòng dưới đây vào cửa sổ đó (chuột phải là dán), rồi bấm **Enter**:
