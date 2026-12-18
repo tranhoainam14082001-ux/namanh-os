@@ -18,6 +18,12 @@ main() {
     say "$(bash namanh/cai-tu-cap-nhat.sh 2>&1 | head -n 1)"
   fi
 
+  # May Mac chua co bieu tuong NAMANH.OS (cai tu ban cu): tao MOT lan. tao-loi-tat.sh ghi dau vao tao-loi-tat.log
+  # (git bo qua *.log), nen nguoi dung da xoa bieu tuong thi khong bi tao lai.
+  if [ "$mac" = 1 ] && [ ! -f namanh/tao-loi-tat.log ] && [ -f namanh/tao-loi-tat.sh ]; then
+    say "$(bash namanh/tao-loi-tat.sh 2>&1 | tail -n 1)"
+  fi
+
   git fetch origin main || { say "Khong ket noi duoc GitHub."; exit 1; }
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && { say "Dang la ban moi nhat ($(cat VERSION))."; exit 0; }
   local OLD

@@ -7,6 +7,13 @@ Set-Location $Dir
 $Log = Join-Path $Dir 'namanh\tu-cap-nhat.log'
 function Say($t) { Write-Host $t; Add-Content $Log "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $t" }
 
+# May cai tu ban chua co bieu tuong Desktop: tao MOT lan, moi dem deu kiem (ke ca khi khong co ban moi).
+# tao-loi-tat.ps1 ghi dau vao tao-loi-tat.log (git bo qua *.log): nguoi dung da xoa bieu tuong thi khong bi tao lai.
+$lt = Join-Path $Dir 'namanh\tao-loi-tat.ps1'
+if ((Test-Path $lt) -and -not (Test-Path (Join-Path $Dir 'namanh\tao-loi-tat.log'))) {
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt | Out-Null
+}
+
 git fetch origin main 2>$null
 if ($LASTEXITCODE -ne 0) { Say 'Khong ket noi duoc GitHub (mat mang?). Lan sau thu lai.'; exit 1 }
 if ((git rev-parse HEAD) -eq (git rev-parse origin/main)) { Say "Dang la ban moi nhat ($(Get-Content VERSION))."; exit 0 }
@@ -19,11 +26,3 @@ $vpy = Join-Path $Dir '.venv\Scripts\python.exe'
 if (Test-Path $vpy) { & $vpy -m pip install --quiet --prefer-binary -r requirements.txt }
 if (Test-Path 'start-javis.vbs') { Start-Process 'wscript.exe' -ArgumentList "//nologo `"$(Join-Path $Dir 'start-javis.vbs')`"" -WorkingDirectory $Dir }
 Say "Da cap nhat: $old -> $(Get-Content VERSION)"
-
-# May cai tu ban chua co bieu tuong Desktop: tao MOT lan. Ghi dau vao tao-loi-tat.log (git bo qua *.log) de nguoi
-# dung da xoa bieu tuong thi dem sau khong bi tao lai.
-$lt = Join-Path $Dir 'namanh\tao-loi-tat.ps1'
-$mark = Join-Path $Dir 'namanh\tao-loi-tat.log'
-if ((Test-Path $lt) -and -not (Test-Path $mark)) {
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt | Out-Null   # tao-loi-tat.ps1 tu ghi $mark
-}
