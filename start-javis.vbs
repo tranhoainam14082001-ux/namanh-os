@@ -35,7 +35,7 @@ Err.Clear
 On Error GoTo 0
 
 ' Chạy server ẩn (0 = cửa sổ ẩn, False = không chờ). Output -> server\javis.log
-sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe server\main.py > server\javis.log 2>&1", 0, False
+sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe server/main.py > server\javis.log 2>&1", 0, False
 
 ' 0.306.0: /open = cho server len roi MO dashboard (luc dang nhap may, luc cai xong). Chu repo 24/10/2026:
 ' "cai javis tren win hoac mac thi cai khoi dong cung trinh duyet". Khong co /open (nut Cap nhat, start-javis.bat)
@@ -48,7 +48,7 @@ End If
 Sub MoDashboard()
   Dim port, url, i, http, ok, cands, c
   port = sh.ExpandEnvironmentStrings("%JAVIS_PORT%")
-  If port = "%JAVIS_PORT%" Or port = "" Then port = "7777"
+  If port = "%JAVIS_PORT%" Or port = "" Then port = NamanhPort(root)
   url = "http://127.0.0.1:" & port
   ok = False
   For i = 1 To 60
@@ -77,3 +77,26 @@ Sub MoDashboard()
   Next
   sh.Run url, 1, False
 End Sub
+
+' NAMANH.OS (namanh/song_song.py): cong doc tu .env, de chay song song voi Javis OS goc (7777).
+Function NamanhPort(r)
+  Dim f, ln, p, k
+  NamanhPort = "7777"
+  On Error Resume Next
+  Set f = CreateObject("Scripting.FileSystemObject").OpenTextFile(r & "\.env", 1)
+  If Err.Number <> 0 Then
+    Err.Clear
+    Exit Function
+  End If
+  Do While Not f.AtEndOfStream
+    ln = Trim(f.ReadLine)
+    k = InStr(ln, "=")
+    If k > 0 Then
+      If LCase(Trim(Left(ln, k - 1))) = "javis_port" Then
+        p = Trim(Replace(Replace(Mid(ln, k + 1), """", ""), "'", ""))
+        If p <> "" And IsNumeric(p) Then NamanhPort = p
+      End If
+    End If
+  Loop
+  f.Close
+End Function

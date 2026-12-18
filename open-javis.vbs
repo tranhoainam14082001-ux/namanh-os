@@ -17,7 +17,7 @@ Set sh = CreateObject("WScript.Shell")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 
 port = sh.ExpandEnvironmentStrings("%JAVIS_PORT%")
-If port = "%JAVIS_PORT%" Or port = "" Then port = "7777"
+If port = "%JAVIS_PORT%" Or port = "" Then port = NamanhPort(root)
 url = "http://127.0.0.1:" & port
 
 If ServerUp() Then
@@ -57,3 +57,26 @@ Sub OpenWindow()
   Next
   sh.Run url, 1, False
 End Sub
+
+' NAMANH.OS (namanh/song_song.py): cong doc tu .env, de chay song song voi Javis OS goc (7777).
+Function NamanhPort(r)
+  Dim f, ln, p, k
+  NamanhPort = "7777"
+  On Error Resume Next
+  Set f = CreateObject("Scripting.FileSystemObject").OpenTextFile(r & "\.env", 1)
+  If Err.Number <> 0 Then
+    Err.Clear
+    Exit Function
+  End If
+  Do While Not f.AtEndOfStream
+    ln = Trim(f.ReadLine)
+    k = InStr(ln, "=")
+    If k > 0 Then
+      If LCase(Trim(Left(ln, k - 1))) = "javis_port" Then
+        p = Trim(Replace(Replace(Mid(ln, k + 1), """", ""), "'", ""))
+        If p <> "" And IsNumeric(p) Then NamanhPort = p
+      End If
+    End If
+  Loop
+  f.Close
+End Function
