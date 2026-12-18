@@ -29,11 +29,13 @@ REQUIRED_FILES = [
     'CAI-DAT-NAMANH.bat', 'setup.bat',
     'namanh/tu-cap-nhat.ps1', 'namanh/tu-cap-nhat.sh',
     'namanh/cai-tu-cap-nhat.ps1', 'namanh/cai-tu-cap-nhat.sh',
+    'namanh/ho_tro_cap_nhat.py', 'namanh/bat-tu-cap-nhat.ps1', 'namanh/bat-tu-cap-nhat.sh',
 ]
 
 SH_FILES = [
     'install.sh', 'update.sh', 'watchdog.sh',
     'namanh/tu-cap-nhat.sh', 'namanh/cai-tu-cap-nhat.sh', 'namanh/tao-loi-tat.sh',
+    'namanh/bat-tu-cap-nhat.sh',
     'packaging/macos/bootstrap.sh', 'packaging/macos/launcher.sh',
     'bin/javis-autostart.sh', 'bin/javis-start.sh', 'bin/javis-stop.sh',
 ]
@@ -41,7 +43,7 @@ SH_FILES = [
 PS1_FILES = [
     'install.ps1', 'stop-javis.ps1', 'javis-autostart.ps1', 'javis-watchdog.ps1',
     'namanh/tu-cap-nhat.ps1', 'namanh/cai-tu-cap-nhat.ps1',
-    'namanh/cai-namanh.ps1', 'namanh/tao-loi-tat.ps1',
+    'namanh/cai-namanh.ps1', 'namanh/tao-loi-tat.ps1', 'namanh/bat-tu-cap-nhat.ps1',
 ]
 
 BAT_FILES = ['CAI-DAT-NAMANH.bat', 'setup.bat']
@@ -120,8 +122,8 @@ def main():
         ('stop-javis.ps1', ['Test-NamanhOwn', '$NamanhPort']),
         ('start-javis.vbs', ['NamanhPort', 'server/main.py']),
         ('open-javis.vbs', ['NamanhPort']),
-        ('install.ps1', ['Test-OwnPid', 'cai-tu-cap-nhat.ps1']),
-        ('install.sh', ['cai-tu-cap-nhat.sh']),
+        ('install.ps1', ['Test-OwnPid', 'cai-tu-cap-nhat.ps1', 'ho_tro_cap_nhat.py']),
+        ('install.sh', ['cai-tu-cap-nhat.sh', 'ho_tro_cap_nhat.py']),
         ('javis-autostart.ps1', ['NAMANH.OS']),
         ('javis-watchdog.ps1', ['NAMANH.OS Watchdog']),
         ('server/windows_watchdog.py', ['NAMANH.OS Watchdog']),

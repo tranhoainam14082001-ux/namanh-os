@@ -97,7 +97,26 @@ def main():
     print(r.stdout.strip())
     if r.returncode != 0: print(r.stderr); sys.exit('song_song.py that bai')
 
-    # 4. Trinh cai: them buoc bat tu cap nhat moi dem
+    # 4. Trinh cai: gan .git cho ban tai ZIP, roi bat tu cap nhat moi dem
+    add_line(
+        'install.ps1',
+        "\n# NAMANH.OS: gan git cho ban ZIP (neu may co Git va thu muc chua co .git)\n"
+        "if (-not (Test-Path (Join-Path $PSScriptRoot '.git')) -and (Test-Path (Join-Path $PSScriptRoot 'namanh\\ho_tro_cap_nhat.py'))) {\n"
+        "  $pyGit = Join-Path $PSScriptRoot '.venv\\Scripts\\python.exe'\n"
+        "  if (-not (Test-Path $pyGit)) { $pyGit = 'python' }\n"
+        "  & $pyGit (Join-Path $PSScriptRoot 'namanh\\ho_tro_cap_nhat.py') attach-git $PSScriptRoot | Out-Null\n"
+        "}\n",
+        marker='NAMANH.OS: gan git cho ban ZIP',
+    )
+    add_line(
+        'install.sh',
+        '\n# NAMANH.OS: gan git cho ban ZIP (neu may co Git va thu muc chua co .git)\n'
+        'if [ ! -d "$(dirname "$0")/.git" ] && [ -f "$(dirname "$0")/namanh/ho_tro_cap_nhat.py" ]; then\n'
+        '  _PY_GIT="$(dirname "$0")/.venv/bin/python"; [ -x "$_PY_GIT" ] || _PY_GIT="python3"\n'
+        '  "$_PY_GIT" "$(dirname "$0")/namanh/ho_tro_cap_nhat.py" attach-git "$(dirname "$0")" >/dev/null 2>&1 || true\n'
+        'fi\n',
+        marker='NAMANH.OS: gan git cho ban ZIP',
+    )
     add_line('install.ps1', "\n# NAMANH.OS: tu cap nhat moi dem\nif (Test-Path (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1')) { & (Join-Path $PSScriptRoot 'namanh\\cai-tu-cap-nhat.ps1') }\n")
     add_line('install.sh', '\n# NAMANH.OS: tu cap nhat moi dem\n[ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true\n')
     # 4a. Windows: bieu tuong NAMANH.OS tren Desktop va Start Menu

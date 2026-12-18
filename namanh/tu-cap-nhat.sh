@@ -4,7 +4,7 @@
 # Du lieu (brain, tai khoan, cai dat, ket noi) nam ngoai git nen KHONG bi xoa.
 #
 # Toan bo nam trong ham: bash doc HET file truoc khi goi main "$@". File nay tu ghi de chinh no o buoc
-# git reset; neu chay tung dong nhu truoc, bash se doc tiep file MOI tu giua chung.
+# git reset / zip-apply; neu chay tung dong nhu truoc, bash se doc tiep file MOI tu giua chung.
 
 say() {
   local msg="$1"
@@ -18,6 +18,22 @@ say() {
     fi
   fi
   printf '%s %s\n' "$(date '+%F %H:%M')" "$msg" >> "$LOG"
+}
+
+get_python() {
+  if [ -x .venv/bin/python ]; then
+    printf '.venv/bin/python'
+    return
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    command -v python3
+    return
+  fi
+  if command -v python >/dev/null 2>&1; then
+    command -v python
+    return
+  fi
+  printf ''
 }
 
 get_port() {
@@ -75,6 +91,13 @@ restart_server() {
   fi
 }
 
+save_last_javis_log() {
+  if [ -f server/javis.log ]; then
+    say "javis.log cuoi:"
+    tail -n 10 server/javis.log | while IFS= read -r line; do say "  $line"; done
+  fi
+}
+
 main() {
   cd "$(dirname "$0")/.." || exit 1
   LOG="namanh/tu-cap-nhat.log"
@@ -111,6 +134,95 @@ main() {
 
   date +%s > "$LOCK" 2>/dev/null || true
   trap 'rm -f "$LOCK"' EXIT
+
+  local PY HELPER USE_ZIP_FLOW
+  PY="$(get_python)"
+  HELPER="namanh/ho_tro_cap_nhat.py"
+  USE_ZIP_FLOW=0
+
+  if [ ! -d .git ] || [ "${NAMANH_GIT_BIN:-}" = "none" ]; then
+    if [ ! -f "$HELPER" ] || [ -z "$PY" ]; then
+      say "Thieu ho_tro_cap_nhat.py hoac Python de cap nhat ban khong co .git."
+      exit 1
+    fi
+    if [ "${NAMANH_GIT_BIN:-}" != "none" ] && [ ! -d .git ]; then
+      say "Thu muc chua co .git, dang thu gan .git de tu cap nhat..."
+    fi
+    local att_out att_rc
+    att_out="$("$PY" "$HELPER" attach-git "$PWD" 2>&1)"
+    att_rc=$?
+    if [ "$att_rc" -eq 0 ]; then
+      say "Da gan .git thanh cong (du lieu khach duoc giu nguyen)."
+    elif [ "$att_rc" -eq 2 ]; then
+      USE_ZIP_FLOW=1
+    else
+      say "Chua gan duoc .git: $att_out"
+      exit 1
+    fi
+  fi
+
+  if [ "$USE_ZIP_FLOW" = 1 ]; then
+    local chk_out chk_rc
+    chk_out="$("$PY" "$HELPER" zip-check "$PWD" 2>&1)"
+    chk_rc=$?
+    if [ "$chk_rc" -eq 10 ]; then
+      say "Dang la ban moi nhat ($(tr -d '\r\n' < VERSION 2>/dev/null))."
+      exit 0
+    fi
+    if [ "$chk_rc" -ne 0 ]; then
+      say "Khong kiem tra duoc phien ban online: $chk_out"
+      exit 1
+    fi
+
+    local OLD PORT BACKUP_DIR apply_out apply_rc REQ_CHANGED NEW_VER ZIP_FAIL
+    OLD="$(tr -d '\r\n' < VERSION 2>/dev/null || echo 'chua-ro')"
+    PORT="$(get_port)"
+    BACKUP_DIR="$(mktemp -d)"
+
+    say "May khong co Git. Dang cap nhat qua goi ZIP tu $OLD (cong $PORT)..."
+    apply_out="$("$PY" "$HELPER" zip-apply "$PWD" "$BACKUP_DIR" 2>&1)"
+    apply_rc=$?
+    REQ_CHANGED=0
+    NEW_VER="moi"
+    printf '%s\n' "$apply_out" | grep -q '^REQ_CHANGED=1$' && REQ_CHANGED=1
+    NEW_VER="$(printf '%s\n' "$apply_out" | sed -n 's/^NEW_VER=//p' | tail -n 1 | tr -d '\r')"
+    [ -z "$NEW_VER" ] && NEW_VER="moi"
+    ZIP_FAIL=""
+
+    if [ "$apply_rc" -ne 0 ]; then
+      ZIP_FAIL="zip-apply that bai (rc=$apply_rc): $apply_out"
+    else
+      if [ "$REQ_CHANGED" = 1 ] && [ -x .venv/bin/python ]; then
+        .venv/bin/python -m pip install --quiet --prefer-binary -r requirements.txt || say "Canh bao: pip install gap loi, van thu khoi dong server."
+      fi
+      restart_server "$mac" "$PORT"
+      sleep 3
+      if wait_health "$PORT" "$wait_sec"; then
+        rm -rf "$BACKUP_DIR"
+        say "Da cap nhat (khong can git) thanh cong: $OLD -> $NEW_VER (cong $PORT)."
+        exit 0
+      fi
+      ZIP_FAIL="Server khong phan hoi /health tren cong $PORT trong ${wait_sec} giay"
+    fi
+
+    save_last_javis_log
+    say "Cap nhat (khong can git) that bai ($ZIP_FAIL). Dang tu dong lui ve ban cu $OLD..."
+    if [ -f "$BACKUP_DIR/meta.json" ]; then
+      "$PY" "$HELPER" zip-rollback "$PWD" "$BACKUP_DIR" >/dev/null 2>&1 || true
+    fi
+    if [ "$REQ_CHANGED" = 1 ] && [ -x .venv/bin/python ]; then
+      .venv/bin/python -m pip install --quiet --prefer-binary -r requirements.txt || true
+    fi
+    restart_server "$mac" "$PORT"
+    sleep 3
+    if wait_health "$PORT" "$wait_sec"; then
+      say "Da tu dong lui ve ban cu $OLD thanh cong (cong $PORT)."
+    else
+      say "CANH BAO: Da lui ma ve $OLD nhung /health tren cong $PORT chua len."
+    fi
+    rm -rf "$BACKUP_DIR"
+    exit 1
+  fi
 
   git config core.longpaths true >/dev/null 2>&1 || true
   git fetch origin main || { say "Khong ket noi duoc GitHub."; exit 1; }
@@ -155,11 +267,7 @@ main() {
   fi
 
   # Auto-rollback khi cap nhat that bai
-  if [ -f server/javis.log ]; then
-    say "javis.log cuoi:"
-    tail -n 10 server/javis.log | while IFS= read -r line; do say "  $line"; done
-  fi
-
+  save_last_javis_log
   say "Cap nhat that bai ($FAIL_REASON). Dang tu dong lui ve ban cu $OLD (${OLD_SHA:0:7})..."
   git reset --hard "$OLD_SHA"
   if [ "$REQ_CHANGED" = 1 ] && [ -x .venv/bin/python ]; then

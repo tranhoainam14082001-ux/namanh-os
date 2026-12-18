@@ -9,6 +9,12 @@ Set-Location $Dir
 $Log = Join-Path $Dir 'namanh\tu-cap-nhat.log'
 $Lock = Join-Path $Dir 'namanh\tu-cap-nhat.lock'
 
+if ($env:NAMANH_GIT_BIN -ne 'none') {
+  foreach ($g in @((Join-Path $env:ProgramFiles 'Git\cmd'), (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd'))) {
+    if ((Test-Path $g) -and ($env:PATH -notlike "*$g*")) { $env:PATH = "$env:PATH;$g" }
+  }
+}
+
 function Say($t) {
   Write-Host $t
   try {
@@ -18,6 +24,16 @@ function Say($t) {
     }
     Add-Content -Path $Log -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $t" -Encoding UTF8 -ErrorAction SilentlyContinue
   } catch { }
+}
+
+function Get-NamanhPython($dir) {
+  $vpy = Join-Path $dir '.venv\Scripts\python.exe'
+  if (Test-Path $vpy) { return $vpy }
+  foreach ($name in @('python', 'python3', 'py')) {
+    $cmd = Get-Command $name -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+  }
+  return $null
 }
 
 function Get-NamanhPort($dir) {
@@ -68,6 +84,16 @@ function Stop-NamanhServer($dir, $port) {
   }
 }
 
+function Save-LastJavisLog($dir) {
+  $javisLog = Join-Path $dir 'server\javis.log'
+  if (Test-Path $javisLog) {
+    $tail = @(Get-Content $javisLog -Tail 10 -ErrorAction SilentlyContinue)
+    if ($tail.Count -gt 0) {
+      Say ("javis.log cuoi:`n" + ($tail -join "`n"))
+    }
+  }
+}
+
 # May cai tu ban chua co bieu tuong Desktop: tao MOT lan, moi dem deu kiem (ke ca khi khong co ban moi).
 # tao-loi-tat.ps1 ghi dau vao tao-loi-tat.log (git bo qua *.log): nguoi dung da xoa bieu tuong thi khong bi tao lai.
 $lt = Join-Path $Dir 'namanh\tao-loi-tat.ps1'
@@ -91,6 +117,116 @@ if (Test-Path $Lock) {
 Set-Content -Path $Lock -Value "$PID $(Get-Date -Format 's')" -Encoding ASCII -ErrorAction SilentlyContinue
 
 try {
+  $helper = Join-Path $Dir 'namanh\ho_tro_cap_nhat.py'
+  $pyBin = Get-NamanhPython $Dir
+  $vpy = Join-Path $Dir '.venv\Scripts\python.exe'
+  $hasGitDir = Test-Path (Join-Path $Dir '.git')
+  $forceNoGit = ($env:NAMANH_GIT_BIN -eq 'none')
+  $useZipFlow = $false
+
+  if ((-not $hasGitDir) -or $forceNoGit) {
+    if ((-not (Test-Path $helper)) -or (-not $pyBin)) {
+      Say 'Thieu ho_tro_cap_nhat.py hoac Python de cap nhat ban khong co .git.'
+      exit 1
+    }
+    if ((-not $forceNoGit) -and (-not $hasGitDir)) {
+      Say 'Thu muc chua co .git, dang thu gan .git de tu cap nhat...'
+    }
+    $attOut = & $pyBin $helper attach-git $Dir 2>&1
+    $attRc = $LASTEXITCODE
+    if ($attRc -eq 0) {
+      Say 'Da gan .git thanh cong (du lieu khach duoc giu nguyen).'
+    } elseif ($attRc -eq 2) {
+      $useZipFlow = $true
+    } else {
+      Say ("Chua gan duoc .git: " + (($attOut | ForEach-Object { "$_" }) -join ' '))
+      exit 1
+    }
+  }
+
+  if ($useZipFlow) {
+    $chkOut = & $pyBin $helper zip-check $Dir 2>&1
+    $chkRc = $LASTEXITCODE
+    if ($chkRc -eq 10) {
+      $curVer = ''
+      if (Test-Path (Join-Path $Dir 'VERSION')) {
+        $curVer = (Get-Content (Join-Path $Dir 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1).Trim()
+      }
+      Say "Dang la ban moi nhat ($curVer)."
+      exit 0
+    }
+    if ($chkRc -ne 0) {
+      Say ("Khong kiem tra duoc phien ban online: " + (($chkOut | ForEach-Object { "$_" }) -join ' '))
+      exit 1
+    }
+
+    $oldVer = 'chua-ro'
+    if (Test-Path (Join-Path $Dir 'VERSION')) {
+      $tmpVer = (Get-Content (Join-Path $Dir 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1).Trim()
+      if ($tmpVer) { $oldVer = $tmpVer }
+    }
+    $port = Get-NamanhPort $Dir
+    $backupDir = Join-Path $env:TEMP ("namanh-rb-" + [Guid]::NewGuid().ToString('N'))
+
+    Say "May khong co Git. Dang cap nhat qua goi ZIP tu $oldVer (cong $port)..."
+    Stop-NamanhServer $Dir $port
+
+    $applyOut = & $pyBin $helper zip-apply $Dir $backupDir 2>&1
+    $applyRc = $LASTEXITCODE
+    $reqChanged = $false
+    $newVer = 'moi'
+    foreach ($ln in @($applyOut)) {
+      if ("$ln" -match '^REQ_CHANGED=1$') { $reqChanged = $true }
+      if ("$ln" -match '^NEW_VER=(.+)$') { $newVer = $Matches[1].Trim() }
+    }
+
+    $zipFail = ''
+    if ($applyRc -ne 0) {
+      $zipFail = "zip-apply that bai (rc=$applyRc): " + (($applyOut | ForEach-Object { "$_" }) -join ' ')
+    } else {
+      if ($reqChanged -and (Test-Path $vpy)) {
+        & $vpy -m pip install --quiet --prefer-binary -r (Join-Path $Dir 'requirements.txt') 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          Say 'Canh bao: pip install gap loi, van thu khoi dong server.'
+        }
+      }
+      if (-not (Test-Path (Join-Path $Dir 'start-javis.vbs'))) {
+        Remove-Item $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+        Say "Da cap nhat (khong can git) thanh cong: $oldVer -> $newVer."
+        exit 0
+      }
+      Start-NamanhServer $Dir
+      Start-Sleep -Seconds 3
+      if (Wait-NamanhHealth $port $HealthTimeoutSec) {
+        Remove-Item $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+        Say "Da cap nhat (khong can git) thanh cong: $oldVer -> $newVer (cong $port)."
+        exit 0
+      }
+      $zipFail = "Server khong phan hoi /health tren cong $port trong $HealthTimeoutSec giay"
+    }
+
+    Save-LastJavisLog $Dir
+    Say "Cap nhat (khong can git) that bai ($zipFail). Dang tu dong lui ve ban cu $oldVer..."
+    Stop-NamanhServer $Dir $port
+    if (Test-Path (Join-Path $backupDir 'meta.json')) {
+      & $pyBin $helper zip-rollback $Dir $backupDir 2>&1 | Out-Null
+    }
+    if ($reqChanged -and (Test-Path $vpy)) {
+      & $vpy -m pip install --quiet --prefer-binary -r (Join-Path $Dir 'requirements.txt') 2>&1 | Out-Null
+    }
+    if (Test-Path (Join-Path $Dir 'start-javis.vbs')) {
+      Start-NamanhServer $Dir
+      Start-Sleep -Seconds 3
+      if (Wait-NamanhHealth $port $HealthTimeoutSec) {
+        Say "Da tu dong lui ve ban cu $oldVer thanh cong (cong $port)."
+      } else {
+        Say "CANH BAO: Da lui ma ve $oldVer nhung /health tren cong $port chua len."
+      }
+    }
+    Remove-Item $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+    exit 1
+  }
+
   git config core.longpaths true 2>$null
   git fetch origin main 2>$null
   if ($LASTEXITCODE -ne 0) {
@@ -119,7 +255,6 @@ try {
   $port = Get-NamanhPort $Dir
   git diff --quiet $oldSha $newSha -- requirements.txt 2>$null
   $reqChanged = ($LASTEXITCODE -ne 0)
-  $vpy = Join-Path $Dir '.venv\Scripts\python.exe'
   $newShort = $newSha.Substring(0, [Math]::Min(7, $newSha.Length))
 
   Say "Co ban moi ($newShort). Dang cap nhat tu $oldVer (cong $port)..."
@@ -160,14 +295,7 @@ try {
   }
 
   # Auto-rollback khi cap nhat that bai
-  $javisLog = Join-Path $Dir 'server\javis.log'
-  if (Test-Path $javisLog) {
-    $tail = @(Get-Content $javisLog -Tail 10 -ErrorAction SilentlyContinue)
-    if ($tail.Count -gt 0) {
-      Say ("javis.log cuoi:`n" + ($tail -join "`n"))
-    }
-  }
-
+  Save-LastJavisLog $Dir
   $oldShort = $oldSha.Substring(0, [Math]::Min(7, $oldSha.Length))
   Say "Cap nhat that bai ($failReason). Dang tu dong lui ve ban cu $oldVer ($oldShort)..."
   Stop-NamanhServer $Dir $port
