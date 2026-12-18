@@ -4,19 +4,40 @@ Trợ lý AI chạy 24/24 trên máy hoặc VPS của bạn: nhiều "nhân viê
 
 ![NAMANH.OS](namanh/namanh-dashboard.png)
 
-## Cài đặt (một lệnh)
+## Cài đặt
 
-| Máy | Lệnh |
-|---|---|
-| **Windows** (PowerShell) | `cd ~; git clone -c core.longpaths=true https://github.com/{{OWNER}}/{{REPO}}.git namanh; cd namanh; powershell -ExecutionPolicy Bypass -File install.ps1` |
-| **Linux / macOS / VPS** | `cd ~ && git clone https://github.com/{{OWNER}}/{{REPO}}.git namanh && cd namanh && chmod +x install.sh && ./install.sh` |
+### Windows: dán một dòng, không cần cài gì trước
 
-Máy chưa có Git thì cài trước tại https://git-scm.com.
+1. Bấm phím **Windows**, gõ **PowerShell**, bấm Enter để mở cửa sổ PowerShell.
+2. Dán dòng dưới đây vào cửa sổ đó (chuột phải là dán), rồi bấm **Enter**:
 
-- **Windows:** lệnh trên cài vào thư mục cá nhân (`C:\Users\<tên bạn>\namanh`). Kho có nhiều file tên dài, nên đừng cài vào thư mục lồng sâu, nếu không Windows báo lỗi "Filename too long".
-- **macOS:** lần đầu gõ `git`, máy hỏi cài *Command Line Tools* thì bấm Install. Nên cài vào thư mục nhà (`~/namanh`) như lệnh trên, đừng cài vào Documents, Desktop hay Downloads, vì macOS có thể chặn việc tự cập nhật chạy nền ở đó.
+```powershell
+irm https://raw.githubusercontent.com/{{OWNER}}/{{REPO}}/main/namanh/cai-namanh.ps1 | iex
+```
 
-Cài xong, mở trình duyệt vào **http://localhost:7777** rồi làm theo 4 bước đầu tiên.
+3. Đợi khoảng 5–10 phút. Windows hỏi quyền thì bấm **Yes**. Xong, NAMANH.OS tự mở và trên Desktop có biểu tượng **NAMANH.OS**.
+
+Lệnh tự cài Git nếu máy chưa có, tải NAMANH.OS về `C:\Users\<tên bạn>\namanh`, cài Python và thư viện, tạo biểu tượng, bật tự khởi động và tự cập nhật mỗi đêm. Máy đang có Javis OS thì NAMANH.OS dùng thư mục và cổng riêng, không đụng vào Javis.
+
+> Đừng bấm **Code → Download ZIP**: bản ZIP không tự cập nhật được.
+
+### macOS / Linux / VPS
+
+Mở **Terminal** và dán:
+
+```bash
+cd ~ && git clone https://github.com/{{OWNER}}/{{REPO}}.git namanh && cd namanh && chmod +x install.sh && ./install.sh
+```
+
+- **macOS:** lần đầu gõ `git`, máy hỏi cài *Command Line Tools* thì bấm Install rồi dán lại lệnh. Nên cài vào thư mục nhà (`~/namanh`) như lệnh trên, đừng cài vào Documents, Desktop hay Downloads, vì macOS có thể chặn việc tự cập nhật chạy nền ở đó. Cài xong, mở NAMANH.OS trong **Launchpad**.
+
+### Windows: cài bằng tay (cho người đã có Git)
+
+```powershell
+cd ~; git clone -c core.longpaths=true https://github.com/{{OWNER}}/{{REPO}}.git namanh; cd namanh; powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+Cài xong, mở NAMANH.OS bằng biểu tượng trên Desktop rồi làm theo các bước đầu tiên để tạo tài khoản. Nếu không có biểu tượng, mở trình duyệt vào **http://localhost:7777** (máy đang chạy Javis OS thì là **http://localhost:7778**).
 
 ## Kết nối model AI (mỗi người tự kết nối, tự trả phí)
 
