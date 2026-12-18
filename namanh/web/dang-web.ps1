@@ -7,7 +7,7 @@ $root = Split-Path (Split-Path $web -Parent) -Parent
 $tmp = Join-Path $env:TEMP "namanh-web-$(Get-Random)"
 $url = (git -C $root remote get-url origin)
 New-Item -ItemType Directory $tmp | Out-Null
-Get-ChildItem $web -File | Where-Object { $_.Name -ne 'dang-web.ps1' } | Copy-Item -Destination $tmp
+Get-ChildItem $web | Where-Object { $_.Name -ne 'dang-web.ps1' } | Copy-Item -Destination $tmp -Recurse   # ca thu muc anh shots/
 New-Item -ItemType File (Join-Path $tmp '.nojekyll') | Out-Null   # phuc vu file nguyen ban, khong qua Jekyll
 Push-Location $tmp
 try {
