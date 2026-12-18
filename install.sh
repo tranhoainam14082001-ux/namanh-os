@@ -555,3 +555,6 @@ fi
 
 # NAMANH.OS: tu cap nhat moi dem
 [ -f "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" ] && bash "$(dirname "$0")/namanh/cai-tu-cap-nhat.sh" || true
+
+# NAMANH.OS: bieu tuong Desktop
+[ -f "$(dirname "$0")/namanh/tao-loi-tat.sh" ] && bash "$(dirname "$0")/namanh/tao-loi-tat.sh" || true
