@@ -522,6 +522,46 @@ for sp in list(ROOT.glob('server/settings.json')) + list(ROOT.glob('**/state/set
         write_if(sp, old.replace('"workspace_name": "Javis OS"', f'"workspace_name": "{BRAND}"'), old)
     except Exception: pass
 
+# ---------------------------------------------------------------- 2b. MUC HO TRO KHACH HANG (menu trai)
+# Muc "Ho tro khach hang" la DONG RIENG ngay duoi nhom Ket noi (khong thuoc nhom nao, khong co tieu de), mo Zalo cua chu o tab moi.
+# Chu da chot (#222, #224): KHONG dua muc nay vao trong nhom Ket noi.
+# Menu thuoc ma Javis goc (dashboard/console.js) nen phai va o day de build.py keo ban goc ve khong ghi de.
+HO_TRO_MARK = 'NAMANH.OS: muc ho tro khach hang'
+HO_TRO_ZALO = 'https://zalo.me/0762387470'
+_con = DASH / 'console.js'
+_con_raw = _con.read_bytes().decode('utf-8')
+_con_crlf = '\r\n' in _con_raw            # giu nguyen kieu xuong dong cua file goc (LF tren ban build, CRLF neu may Windows)
+_con_old = _con_raw.replace('\r\n', '\n')
+if HO_TRO_MARK not in _con_old:
+    _a1 = '  const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));\n'
+    _a2 = '    if (top.length) groups.unshift({ label: "solo:" + RAIL_TOP.join(","), icon: "", foot: false, solo: true, items: top });\n'
+    if _con_old.count(_a1) != 1 or _con_old.count(_a2) != 1:
+        print('LOI: dashboard/console.js khong con dung cho doan menu nay (ma Javis goc da doi?) - kiem tra lai namanh_rebrand.py', file=sys.stderr)
+        sys.exit(2)
+    _ins1 = (
+        '  // ' + HO_TRO_MARK + ': dong rieng, khong thuoc nhom nao (buoc 2b). Khong phai trang: co `launch`\n'
+        '  // nen nav.go() chi mo tab moi roi dung, khong doi trang.\n'
+        '  RAIL_BY_ID.nm_ho_tro = {\n'
+        '    id: "nm_ho_tro", icon: ic("headset"),\n'
+        '    get label() { const k = "rail.nm_ho_tro"; const s = t(k); return s && s !== k ? s : "Hỗ trợ khách hàng"; },\n'
+        '    launch() { window.open("' + HO_TRO_ZALO + '", "_blank", "noopener,noreferrer"); },\n'
+        '  };\n'
+    )
+    # Chen khoi solo ngay SAU nhom Ket noi trong danh sách nhom đã dựng (solo không có tiêu đề, không gập).
+    _ins2 = (
+        '    // ' + HO_TRO_MARK + ': dat dong rieng ngay SAU nhom Ket noi (buoc 2b).\n'
+        '    const _nmHoTro = railItem("nm_ho_tro");\n'
+        '    if (_nmHoTro) {\n'
+        '      const _knLbl = (RAIL_GROUPS.find(x => x.id === "ket_noi") || {}).label;\n'
+        '      let _at = groups.findIndex(g => g.label === _knLbl) + 1;\n'
+        '      if (_at <= 0) { _at = groups.findIndex(g => g.foot); if (_at < 0) _at = groups.length; }\n'
+        '      groups.splice(_at, 0, { label: "solo:nm_ho_tro", icon: "", foot: false, solo: true, items: [_nmHoTro] });\n'
+        '    }\n'
+    )
+    _new_con = _con_old.replace(_a1, _a1 + _ins1, 1).replace(_a2, _a2 + _ins2, 1)
+    _con.write_bytes((_new_con.replace('\n', '\r\n') if _con_crlf else _new_con).encode('utf-8'))
+    changed.append('dashboard/console.js')
+
 # ---------------------------------------------------------------- 3. LOGO
 def draw_logo(size, maskable=False):
     """Logo NA: chu NA mau bac gradient tren nen xanh duong gradient, vien bac mong, anh sang phia tren."""
