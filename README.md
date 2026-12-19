@@ -86,6 +86,12 @@ Trình cài bật sẵn **tự cập nhật lúc 3:30 sáng mỗi ngày** từ k
 
 > Đừng tự sửa code trong thư mục cài. Lần cập nhật sau sẽ ghi đè lên.
 
+## Thông tin app gửi về NAMANH.OS
+
+Khi đang chạy, khoảng 15 phút một lần app gửi về máy chủ NAMANH.OS: mã máy đã băm, phiên bản, hệ điều hành và trạng thái bản quyền. Máy chủ ước lượng tỉnh/thành và quốc gia từ kết nối mạng. App **không gửi** tin nhắn, file, tài khoản hay API key của bạn.
+
+Muốn tắt: đặt biến môi trường `NAMANH_NO_HEARTBEAT=1` rồi mở lại app. Khi đang dùng thử hoặc hết hạn, app vẫn liên hệ máy chủ để kiểm tra bản quyền.
+
 ## Bản quyền
 
 NAMANH.OS được xây dựng trên **[Javis OS](https://github.com/blogminhquy/javis-os)**, mã nguồn mở của Nguyễn Minh Quý theo giấy phép MIT (xem file `LICENSE`). Phần đổi tên, giao diện và hệ thống cập nhật nằm trong thư mục `namanh/`.
