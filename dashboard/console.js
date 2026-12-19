@@ -147,6 +147,13 @@
   }
   const railGroupByLabel = (label) => RAIL_GROUPS.find(g => g.label === label);
   const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));
+  // NAMANH.OS: muc ho tro khach hang: dong rieng, khong thuoc nhom nao (buoc 2b). Khong phai trang: co `launch`
+  // nen nav.go() chi mo tab moi roi dung, khong doi trang.
+  RAIL_BY_ID.nm_ho_tro = {
+    id: "nm_ho_tro", icon: ic("headset"),
+    get label() { const k = "rail.nm_ho_tro"; const s = t(k); return s && s !== k ? s : "Hỗ trợ khách hàng"; },
+    launch() { window.open("https://zalo.me/0762387470", "_blank", "noopener,noreferrer"); },
+  };
   // Rows that stand ALONE at the very top of the rail, outside every group: no header, never folded, always on screen.
   // 2026-11-05 (owner): "phần trò chuyện tách luôn ra làm mục đầu tiên". Not a group, so voice commands that open a
   // group (ui_targets.GROUPS) never see it; opening the page itself works as before.
@@ -298,6 +305,14 @@
     }
     // The top rows ride along as one headerless "solo" block, first in the list (index.html hides its header).
     if (top.length) groups.unshift({ label: "solo:" + RAIL_TOP.join(","), icon: "", foot: false, solo: true, items: top });
+    // NAMANH.OS: muc ho tro khach hang: dat dong rieng ngay SAU nhom Ket noi (buoc 2b).
+    const _nmHoTro = railItem("nm_ho_tro");
+    if (_nmHoTro) {
+      const _knLbl = (RAIL_GROUPS.find(x => x.id === "ket_noi") || {}).label;
+      let _at = groups.findIndex(g => g.label === _knLbl) + 1;
+      if (_at <= 0) { _at = groups.findIndex(g => g.foot); if (_at < 0) _at = groups.length; }
+      groups.splice(_at, 0, { label: "solo:nm_ho_tro", icon: "", foot: false, solo: true, items: [_nmHoTro] });
+    }
     return groups;
   }
   // Nhãn nhóm chứa một mục id (cho accordion: mở đúng nhóm của trang đang xem).
