@@ -22,7 +22,9 @@ import json
 import math
 import os
 import platform
+import random
 import re
+import ssl
 import subprocess
 import sys
 import threading
@@ -44,6 +46,9 @@ PRICE_VND = 499000
 PRICE_DISPLAY = "499.000đ"
 TRIAL_DAYS = 7
 TRIAL_SECONDS = TRIAL_DAYS * 86400
+
+# Nhip tim: moi 15 phut gui ma may (da bam), phien ban, he dieu hanh, trang thai ban quyen. Tat: NAMANH_NO_HEARTBEAT=1
+HEARTBEAT_SECONDS = 900
 
 BANK_BIN = "970407"
 BANK_CODE = "TCB"
@@ -71,6 +76,19 @@ _ALLOW_PREFIX_WHEN_EXPIRED = (
     "/namanh-license/",
     "/update/",
 )
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Dung bo chung chi certifi: Python tren Windows/macOS co the thieu chung chi goc khien urllib loi TLS."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
+def _os_name() -> str:
+    return {"Darwin": "macOS"}.get(platform.system(), platform.system())
 
 
 def _b64u_decode(s: str) -> bytes:
@@ -227,6 +245,10 @@ class LicenseManager:
         self.cutoff_ts = int(cutoff_ts if cutoff_ts is not None else (cfg.get("license_cutoff_ts") or 0))
         raw_api = api_url if api_url is not None else (os.getenv("NAMANH_LICENSE_API_URL") or cfg.get("license_api_url") or "")
         self.api_url = str(raw_api).strip().rstrip("/")
+
+        # Chi bat khi webhook ngan hang da noi that: app moi duoc hua "tu dong mo khoa sau vai giay"
+        self.auto_unlock = bool(cfg.get("license_auto_unlock"))
+        self._heartbeat_started = False
 
         self._last_remote_sync = 0.0
         self._cached_state: Optional[dict[str, Any]] = None
@@ -396,6 +418,52 @@ class LicenseManager:
             self._cached_state = merged
             return dict(merged)
 
+    def _local_status(self, state: dict[str, Any]) -> str:
+        if state.get("license_key"):
+            return "activated"
+        if state.get("grandfathered"):
+            return "grandfathered"
+        return "trial" if self.is_active_fast() else "expired"
+
+    def send_heartbeat(self) -> bool:
+        """Bao may dang chay. Loi mang thi bo qua, khong anh huong app hay ban quyen."""
+        if not self.api_url:
+            return False
+        try:
+            payload = json.dumps({
+                "machine_id": self.machine_id,
+                "version": self._app_version(),
+                "os": _os_name(),
+                "local_status": self._local_status(self._ensure_state()),
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                f"{self.api_url}/api/heartbeat",
+                data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": "NAMANH.OS-License/1.0"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10, context=_ssl_context()) as resp:
+                return resp.status == 200
+        except Exception:
+            return False
+
+    def start_heartbeat(self) -> None:
+        """Chay 1 luong nen duy nhat, gian cach ngau nhien de cac may khong gui cung luc."""
+        if not self.api_url or os.getenv("NAMANH_NO_HEARTBEAT", "").strip() == "1":
+            return
+        with self._lock:
+            if self._heartbeat_started:
+                return
+            self._heartbeat_started = True
+
+        def _loop() -> None:
+            time.sleep(random.uniform(5, 30))
+            while True:
+                self.send_heartbeat()
+                time.sleep(HEARTBEAT_SECONDS + random.uniform(-60, 60))
+
+        threading.Thread(target=_loop, name="namanh-heartbeat", daemon=True).start()
+
     def sync_with_remote(self, force: bool = False) -> dict[str, Any]:
         """Dong bo voi Cloudflare Worker (kiem tra thanh toan VietQR tu dong & moc first_seen tren may chu)."""
         state = self._ensure_state()
@@ -412,6 +480,8 @@ class LicenseManager:
             "machine_id": self.machine_id,
             "version": self._app_version(),
             "local_first_seen": state["first_seen_ts"],
+            "os": _os_name(),
+            "local_status": self._local_status(state),
         }).encode("utf-8")
         req = urllib.request.Request(
             f"{self.api_url}/api/status",
@@ -423,7 +493,7 @@ class LicenseManager:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=5, context=_ssl_context()) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         except Exception:
             return state
@@ -541,7 +611,7 @@ class LicenseManager:
                 "phone": SUPPORT_PHONE,
                 "zalo_url": SUPPORT_ZALO_URL,
             },
-            "auto_check_enabled": bool(self.api_url),
+            "auto_check_enabled": bool(self.api_url and self.auto_unlock),
         }
 
     def is_active_fast(self) -> bool:
@@ -628,6 +698,8 @@ class NamanhLicenseMiddleware:
     async def __call__(self, scope, receive, send):
         stype = scope.get("type")
         if stype not in ("http", "websocket"):
+            if stype == "lifespan":
+                self.manager.start_heartbeat()
             await self.app(scope, receive, send)
             return
 
