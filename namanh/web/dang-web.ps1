@@ -8,6 +8,10 @@ $tmp = Join-Path $env:TEMP "namanh-web-$(Get-Random)"
 $url = (git -C $root remote get-url origin)
 New-Item -ItemType Directory $tmp | Out-Null
 Get-ChildItem $web | Where-Object { $_.Name -ne 'dang-web.ps1' } | Copy-Item -Destination $tmp -Recurse   # ca thu muc anh shots/
+# Anh Tu hoc CHUA CHE (co handle GitHub): khong dua len Pages. Chi dung ban da che tu-hoc-an*.jpg.
+$khongDua = @('tu-hoc.jpg', 'tu-hoc-828.jpg')
+foreach ($f in $khongDua) { Remove-Item (Join-Path $tmp "shots\$f") -Force -ErrorAction SilentlyContinue }
+foreach ($f in $khongDua) { if (Test-Path (Join-Path $tmp "shots\$f")) { throw "Con file chua che trong ban dang: $f" } }
 New-Item -ItemType File (Join-Path $tmp '.nojekyll') | Out-Null   # phuc vu file nguyen ban, khong qua Jekyll
 Push-Location $tmp
 try {
