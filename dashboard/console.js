@@ -46,6 +46,7 @@
     kanban: "square-kanban",
     // 0.422.0: the Tasks page (tasks.js) replaces Kanban and Scheduled under Work.
     tasks: "list-checks",
+    ketoan: "file-spreadsheet",
     terminal: "terminal",
     // The Browser page (browser-panel.js): a real Chromium on the Javis machine, shown here.
     browser: "globe",
@@ -146,18 +147,12 @@
     } catch (e) { return RAIL_OPEN_DEFAULT; }
   }
   const railGroupByLabel = (label) => RAIL_GROUPS.find(g => g.label === label);
-  // Kế toán tổng hợp: MỘT mục ngay dưới "Nhiệm vụ" trên thanh menu. Mục là launcher: ghi "acc:all" vào
-  // "javis.nv.acc.pending" (tasks.js đọc khi mở trang) rồi mở trang Nhiệm vụ; trang đang mở thì nhận sự kiện
-  // "javis:nv-acc". Mười một phân hệ nằm trong trang (dải chip, tasks.js accChipsHtml), không chiếm thêm dòng menu.
+  // General accounting: ONE entry right under "Tasks" in the rail. It opens the accounting page (ketoan.js, lazy-loaded).
+  // Accounting tasks can still be filtered on the Tasks page: the accounting page has an "Accounting tasks" button.
   const ACC_RAIL = [["all", "file-spreadsheet", "nv.acc.title"]];
   const ACC_RAIL_ITEMS = ACC_RAIL.map(([k, icon, key]) => ({
     id: "acc-" + k, get icon() { return ic(icon); }, get label() { return t(key); },
-    launch: () => {
-      const v = "acc:" + k;
-      try { localStorage.setItem("javis.nv.acc.pending", v); } catch (e) { /* private mode */ }
-      window.dispatchEvent(new CustomEvent("javis:nv-acc", { detail: v }));
-      navigateTo("tasks");
-    },
+    launch: () => navigateTo("ketoan"),
   }));
   const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.concat(ACC_RAIL_ITEMS).map(i => [i.id, i]));
   // NAMANH.OS: muc ho tro khach hang: dong rieng, khong thuoc nhom nao (buoc 2b). Khong phai trang: co `launch`
@@ -204,7 +199,7 @@
   const isMember = () => !!(typeof window !== "undefined" && window.JavisAccount && window.JavisAccount.member());
   function pageOpen(id) {
     if (!isMember()) return true;
-    if (id.indexOf("acc-") === 0) id = "tasks";   // mục kế toán đi theo quyền của trang Nhiệm vụ
+    if (id.indexOf("acc-") === 0 || id === "ketoan") id = "tasks";   // accounting entries follow the Tasks page permission
     const L = window.JavisRailLayout;
     return L ? L.memberPage(id) : id === "chat" || id === "account";
   }
@@ -345,7 +340,7 @@
   //
   // `page.<id>.title` cho phép tiêu đề trang KHÁC nhãn trên rail khi cần (rail chật nên
   // "Việc", trang rộng nên "Việc (Kanban)"); thiếu key đó thì tự rơi về `page.<id>.label`.
-  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
+  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "ketoan", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
     icon: VIEW_ICON[id],
     get label() {
       const rieng = t(`page.${id}.title`);
@@ -862,6 +857,7 @@
     workspace: ["congviec"], teams: ["congviec", "teams"], packs: ["packs"], plugins: ["packs"], mcp: ["packs", "apps"],
     conversations: ["hoithoai"], chatbots: ["hoithoai"], usage: ["usage", "settings"], webhooks: ["webhooks"],
     tasks: ["nhiemvu"],
+    ketoan: ["ketoan"],
     // 2026-11-23: studio.js and workspace.js load with "congviec", so every page in STUDIO_PAGES waits for it too.
     skills: ["congviec"],
     browser: ["browser"],
@@ -1040,6 +1036,15 @@
     if (id === "files")    return renderFiles(el);
     if (id === "coding")   return renderCoding(el);
     if (CODE_PAGES.includes(id)) return renderCode(el, id);
+    if (id === "ketoan") {
+      // General accounting: ketoan.js (lazy group "ketoan"). Double-entry in the browser, see dashboard/ketoan.js.
+      if (!window.JavisKetoan) {
+        el.innerHTML = placeholder("ketoan", window.t("cs.mod_not_ready", { ten: "ketoan.js" }));
+        return;
+      }
+      _pageLeave = () => { try { window.JavisKetoan.unmount(); } catch (e) {} };
+      return window.JavisKetoan.mount(el);
+    }
     if (id === "tasks") {
       // 0.422.0: the Tasks page lives in tasks.js (lazy group "nhiemvu").
       if (!window.JavisTasks) {
