@@ -150,7 +150,7 @@ def main():
             'cfgmod.session_cookie_name()',
             'namanh_license.attach(app)',
         ]),
-        ('server/namanh_license.py', ['PUBLIC_KEY_HEX', '67856899999', 'NamanhLicenseMiddleware']),
+        ('server/namanh_license.py', ['PUBLIC_KEY_HEX', '0000318486837', 'NamanhLicenseMiddleware']),
         ('server/config.py', ['def session_cookie_name']),
         ('server/update_state.py', ['[:4]']),
         ('dashboard/i18n/index.js', ['Promise.resolve(GOC)']),

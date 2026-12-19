@@ -6,5 +6,5 @@
   "license_them": "Copyright (c) 2026 Trần Hoài Nam (NAMANH.OS)",
   "license_cutoff_ts": 1797633600,
   "license_api_url": "https://namanh-license.namanhos.workers.dev",
-  "license_auto_unlock": false
+  "license_auto_unlock": true
 }

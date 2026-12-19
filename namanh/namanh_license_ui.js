@@ -315,13 +315,24 @@
       ? "Kích hoạt Bản quyền Vĩnh viễn NAMANH.OS"
       : "Nâng cấp Bản quyền Vĩnh viễn NAMANH.OS";
 
+    // Chi hua "tu dong mo khoa" khi may chu that su co API xac nhan chuyen khoan (license_api_url);
+    // khong co API thi khach chuyen khoan roi gui bien lai kem Ma may qua Zalo/Facebook de nhan ma NMK1.
+    var auto = !!d.auto_check_enabled;
     var headSub = isExpired
-      ? "Toàn bộ dữ liệu Second Brain và cộng sự của bạn vẫn được giữ nguyên an toàn. Quét mã VietQR bên dưới để mở khoá trọn đời trong vài giây."
-      : "Mua đứt 1 lần duy nhất theo máy - không thu phí hàng tháng, tự động mở khoá ngay sau khi chuyển khoản.";
+      ? (auto
+        ? "Toàn bộ dữ liệu Second Brain và cộng sự của bạn vẫn được giữ nguyên an toàn. Quét mã VietQR bên dưới để mở khoá trọn đời trong vài giây."
+        : "Toàn bộ dữ liệu Second Brain và cộng sự của bạn vẫn được giữ nguyên an toàn. Quét mã VietQR bên dưới, rồi gửi biên lai kèm Mã máy qua Zalo hoặc Facebook để nhận mã kích hoạt trọn đời.")
+      : (auto
+        ? "Mua đứt 1 lần duy nhất theo máy - không thu phí hàng tháng, tự động mở khoá ngay sau khi chuyển khoản."
+        : "Mua đứt 1 lần duy nhất theo máy - không thu phí hàng tháng. Chuyển khoản xong, gửi biên lai kèm Mã máy qua Zalo hoặc Facebook để nhận mã kích hoạt.");
 
-    var pollLabel = d.auto_check_enabled
+    var pollLabel = auto
       ? "Đang tự động chờ xác nhận chuyển khoản (mỗi 4 giây)..."
-      : "Quét mã chuyển khoản xong bấm nút bên phải hoặc gửi biên lai Zalo để nhận mã mở khoá.";
+      : "Chuyển khoản xong, gửi biên lai kèm Mã máy qua Zalo hoặc Facebook. Bạn sẽ nhận mã NMK1 để dán vào ô bên dưới.";
+    var pollBar = auto
+      ? '<div class="nm-poll-left"><span class="nm-spinner"></span><span id="nmPollText">' + esc(pollLabel) + "</span></div>" +
+        '<button type="button" class="nm-btn-check" id="nmCheckBtn">Tôi đã chuyển khoản</button>'
+      : '<div class="nm-poll-left"><span id="nmPollText">' + esc(pollLabel) + "</span></div>";
 
     modalEl.innerHTML =
       '<div class="nm-lic-card" role="dialog" aria-modal="true" aria-labelledby="nmLicTitle">' +
@@ -336,19 +347,18 @@
         '<div class="nm-lic-grid">' +
           '<div class="nm-lic-col-qr">' +
             '<div class="nm-qr-frame">' +
-              '<img id="nmQrImg" src="' + esc(bank.qr_url || "") + '" alt="Mã VietQR Techcombank ' + esc(d.price_display) + '">' +
+              '<img id="nmQrImg" src="' + esc(bank.qr_url || "") + '" alt="Mã VietQR MB Bank ' + esc(d.price_display) + '">' +
               '<div class="nm-qr-caption">Mở App Ngân hàng bất kỳ để quét VietQR</div>' +
             "</div>" +
             '<div class="nm-bank-table">' +
-              '<div class="nm-bank-row"><span class="nm-bank-lbl">Ngân hàng</span><span class="nm-bank-val">' + esc(bank.name || "Techcombank") + "</span></div>" +
+              '<div class="nm-bank-row"><span class="nm-bank-lbl">Ngân hàng</span><span class="nm-bank-val">' + esc(bank.name || "MB Bank") + "</span></div>" +
               '<div class="nm-bank-row"><span class="nm-bank-lbl">Chủ tài khoản</span><span class="nm-bank-val">' + esc(bank.account_name || "TRAN HOAI NAM") + "</span></div>" +
-              '<div class="nm-bank-row"><span class="nm-bank-lbl">Số tài khoản</span><span class="nm-bank-val">' + esc(bank.account_no || "67856899999") + ' <button type="button" class="nm-copy-btn" data-copy="' + esc(bank.account_no || "67856899999") + '">Sao chép</button></span></div>' +
+              '<div class="nm-bank-row"><span class="nm-bank-lbl">Số tài khoản</span><span class="nm-bank-val">' + esc(bank.account_no || "0000318486837") + ' <button type="button" class="nm-copy-btn" data-copy="' + esc(bank.account_no || "0000318486837") + '">Sao chép</button></span></div>' +
               '<div class="nm-bank-row"><span class="nm-bank-lbl">Số tiền mua đứt</span><span class="nm-bank-val highlight">' + esc(d.price_display || "499.000đ") + "</span></div>" +
               '<div class="nm-bank-row"><span class="nm-bank-lbl">Nội dung CK</span><span class="nm-bank-val memo">' + esc(d.transfer_memo || "") + ' <button type="button" class="nm-copy-btn" data-copy="' + esc(d.transfer_memo || "") + '">Sao chép</button></span></div>' +
             "</div>" +
             '<div class="nm-poll-bar">' +
-              '<div class="nm-poll-left"><span class="nm-spinner"></span><span id="nmPollText">' + esc(pollLabel) + "</span></div>" +
-              '<button type="button" class="nm-btn-check" id="nmCheckBtn">Tôi đã chuyển khoản</button>' +
+              pollBar +
             "</div>" +
           "</div>" +
           '<div class="nm-lic-col-info">' +
@@ -377,6 +387,7 @@
             '<div class="nm-support">' +
               "<span>Hỗ trợ trực tiếp: <strong>" + esc(sup.owner || "Trần Hoài Nam") + "</strong></span>" +
               '<a class="nm-zalo-link" href="' + esc(sup.zalo_url || "https://zalo.me/0762387470") + '" target="_blank" rel="noopener">Zalo / SĐT: ' + esc(sup.phone || "0762 387 470") + "</a>" +
+              '<a class="nm-zalo-link" href="' + esc(sup.facebook_url || "https://www.facebook.com/tran.hoai.nam.699211/") + '" target="_blank" rel="noopener">Facebook</a>' +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -457,7 +468,7 @@
       });
     }
 
-    startPolling();
+    if (auto) startPolling();
   }
 
   function applyStatus(d) {

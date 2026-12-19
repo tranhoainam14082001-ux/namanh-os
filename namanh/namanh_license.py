@@ -9,7 +9,7 @@ Chinh sach:
   - Khach moi: dung thu day du tinh nang 7 ngay (dem theo Machine ID phan cung + dong bo
     Cloudflare Worker neu co, kem chong van nguoc dong ho va luu kep tren may).
   - Het 7 ngay: du lieu brain giu nguyen 100%, hien bang quet ma VietQR mua dut 499.000d/may
-    (Techcombank 67856899999 - TRAN HOAI NAM). Tu dong mo khoa sau vai giay khi nhan tien
+    (MB Bank 0000318486837 - TRAN HOAI NAM). Tu dong mo khoa sau vai giay khi nhan tien
     qua Webhook, hoac nhap Ma kich hoat chu ky so Ed25519 (NMK1...).
 """
 from __future__ import annotations
@@ -50,15 +50,16 @@ TRIAL_SECONDS = TRIAL_DAYS * 86400
 # Nhip tim: moi 15 phut gui ma may (da bam), phien ban, he dieu hanh, trang thai ban quyen. Tat: NAMANH_NO_HEARTBEAT=1
 HEARTBEAT_SECONDS = 900
 
-BANK_BIN = "970407"
-BANK_CODE = "TCB"
-BANK_NAME = "Techcombank"
-ACCOUNT_NO = "67856899999"
+BANK_BIN = "970422"
+BANK_CODE = "MB"
+BANK_NAME = "MB Bank"
+ACCOUNT_NO = "0000318486837"
 ACCOUNT_NAME = "TRAN HOAI NAM"
 
 SUPPORT_OWNER = "Trần Hoài Nam"
 SUPPORT_PHONE = "0762 387 470"
 SUPPORT_ZALO_URL = "https://zalo.me/0762387470"
+SUPPORT_FACEBOOK_URL = "https://www.facebook.com/tran.hoai.nam.699211/"
 
 # Phien ban cuoi cung truoc khi bat co che dung thu 7 ngay (khach nang cap tu <= ban nay duoc mien phi vinh vien)
 PIONEER_MAX_VERSION = (0, 765, 1, 22)
@@ -610,6 +611,7 @@ class LicenseManager:
                 "owner": SUPPORT_OWNER,
                 "phone": SUPPORT_PHONE,
                 "zalo_url": SUPPORT_ZALO_URL,
+                "facebook_url": SUPPORT_FACEBOOK_URL,
             },
             "auto_check_enabled": bool(self.api_url and self.auto_unlock),
         }
