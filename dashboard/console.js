@@ -124,7 +124,7 @@
   // Thứ tự & thành viên đổi ở đây; RAIL_ITEMS vẫn là nguồn icon/label + tra cứu cho go().
   const RAIL_GROUPS = [
     // Voice commands use stable group ids. Keep Work first and System pinned at the bottom.
-    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "workspace", "teams", "conversations"] },
+    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "acc-all", "workspace", "teams", "conversations"] },
     { id: "bo_nao", get label() { return t("nav.group.bo_nao"); },      icon: GICON.bo_nao,      ids: ["home", "files", "learn", "share"] },
     // 0.347.0: the "Code" group is gone (owner, 27/10/2026): every chat now works in a folder and
     // can code, so a separate Coding area is redundant. Terminal lives here; Coding stays a real
@@ -146,7 +146,20 @@
     } catch (e) { return RAIL_OPEN_DEFAULT; }
   }
   const railGroupByLabel = (label) => RAIL_GROUPS.find(g => g.label === label);
-  const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));
+  // Kế toán tổng hợp: MỘT mục ngay dưới "Nhiệm vụ" trên thanh menu. Mục là launcher: ghi "acc:all" vào
+  // "javis.nv.acc.pending" (tasks.js đọc khi mở trang) rồi mở trang Nhiệm vụ; trang đang mở thì nhận sự kiện
+  // "javis:nv-acc". Mười một phân hệ nằm trong trang (dải chip, tasks.js accChipsHtml), không chiếm thêm dòng menu.
+  const ACC_RAIL = [["all", "file-spreadsheet", "nv.acc.title"]];
+  const ACC_RAIL_ITEMS = ACC_RAIL.map(([k, icon, key]) => ({
+    id: "acc-" + k, get icon() { return ic(icon); }, get label() { return t(key); },
+    launch: () => {
+      const v = "acc:" + k;
+      try { localStorage.setItem("javis.nv.acc.pending", v); } catch (e) { /* private mode */ }
+      window.dispatchEvent(new CustomEvent("javis:nv-acc", { detail: v }));
+      navigateTo("tasks");
+    },
+  }));
+  const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.concat(ACC_RAIL_ITEMS).map(i => [i.id, i]));
   // NAMANH.OS: muc ho tro khach hang: dong rieng, khong thuoc nhom nao (buoc 2b). Khong phai trang: co `launch`
   // nen nav.go() chi mo tab moi roi dung, khong doi trang.
   RAIL_BY_ID.nm_ho_tro = {
@@ -191,6 +204,7 @@
   const isMember = () => !!(typeof window !== "undefined" && window.JavisAccount && window.JavisAccount.member());
   function pageOpen(id) {
     if (!isMember()) return true;
+    if (id.indexOf("acc-") === 0) id = "tasks";   // mục kế toán đi theo quyền của trang Nhiệm vụ
     const L = window.JavisRailLayout;
     return L ? L.memberPage(id) : id === "chat" || id === "account";
   }
@@ -3422,6 +3436,7 @@
         </div>
         <div class="ach-status" id="${id("status")}" role="status">${achLine(def, st)}</div>
         ${infoBody(tr(`ach.${def.key}_intro`))}
+        ${def.key === "zalo" ? `<p class="ach-hint">${tr("ach.zalo_second_hint")} <a href="#" data-ach-go="chatbots">${tr("ach.zalo_second_link")} →</a></p>` : ""}
 
         <div class="ach-step">
           <h4><span class="ach-num">1</span>${tr("ach.step_connect")}${infoBtn()}</h4>
@@ -3449,6 +3464,7 @@
         <div class="ach-msg" id="${id("msg")}" role="status"></div>
       </div>`;
 
+    panel.querySelectorAll("[data-ach-go]").forEach((a) => { a.onclick = (e) => { e.preventDefault(); navigateTo("chatbots"); }; });
     const $id = (f) => document.getElementById(id(f));
     const msg = $id("msg");
     const sw = $id("on");

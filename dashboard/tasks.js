@@ -195,6 +195,7 @@
     if (list === "all") return !FIN[it.st];
     if (list === "nodate") return !FIN[it.st] && !it.date;
     if (list.indexOf("proj:") === 0) return (it.tags || (it.proj ? [it.proj] : [])).indexOf(list.slice(5)) >= 0 && !FIN[it.st];
+    if (list.indexOf("acc:") === 0) return accMatch(it, list);
     if (list === "today") return it.date === today;
     if (list === "week") return !FIN[it.st] && !!it.date && it.date > today && it.date <= addDays(today, 8);
     if (list === "over") return !!it.over;
@@ -496,7 +497,69 @@
       hN: H.length, hDue: hDue, hDone: hDone };
   }
 
-  var model_ = { pulseCalc: pulseCalc, starsOn: starsOn, isTaskItem: isTaskItem, apptState: apptState, habitCalc: habitCalc, habitStats: habitStats, habitLines: habitLines, usualTime: usualTime, model: model, mineModel: mineModel, occursOn: occursOn, nextOcc: nextOcc, prevOcc: prevOcc, repHuman: repHuman, inList: inList, tagsOf: tagsOf, subOrder: subOrder, linksIn: linksIn, byTime: byTime, byTimeline: byTimeline, cronFor: cronFor, javisSchedule: javisSchedule, kanbanState: kanbanState, addDays: addDays };
+  // ---------- kế toán tổng hợp: the accounting toolbar (Của tôi) ----------
+  // A task joins a view when its title or notes hold one of the view's keywords: accents ignored, whole words only,
+  // open tasks only. "all" joins every keyword of every view. Pure.
+  // Modules follow the grouping of a full accounting suite (cash and bank, sales, purchases, stock, tax, fixed assets,
+  // payroll, cost, reporting, ledgers). Keywords stay accounting-specific so general tasks do not leak in.
+  var ACC_LISTS = [
+    ["all", "file-spreadsheet", "nv.acc.all", []],
+    ["tienbank", "table-2", "nv.acc.tienbank", ["ngan hang", "so phu", "sao ke", "thu quy", "quy tien", "so quy", "tien gui", "khe uoc vay"]],
+    ["banhang", "trending-up", "nv.acc.banhang", ["hoa don ban", "don hang ban", "thu no khach"]],
+    ["muahang", "trending-down", "nv.acc.muahang", ["hoa don vao", "hoa don dau vao", "don mua hang"]],
+    ["kho", "package", "nv.acc.kho", ["nhap kho", "xuat kho", "ton kho", "kiem ke", "thu kho"]],
+    ["thue", "file-text", "nv.acc.thue", ["thue", "thue vat", "gtgt", "hoa don", "tncn", "tndn", "to khai", "ke khai"]],
+    ["congno", "clipboard-check", "nv.acc.congno", ["cong no", "phai thu", "phai tra", "doi chieu"]],
+    ["taisan", "toolbox", "nv.acc.taisan", ["tai san co dinh", "tscd", "khau hao", "ccdc", "cong cu dung cu"]],
+    ["luong", "users", "nv.acc.luong", ["bang luong", "tien luong", "bhxh", "bhyt", "bhtn"]],
+    ["giathanh", "list-ordered", "nv.acc.giathanh", ["gia thanh", "tap hop chi phi", "phan bo chi phi"]],
+    ["bctc", "chart-column", "nv.acc.bctc", ["bctc", "bao cao tai chinh", "bang can doi", "ket qua kinh doanh", "quyet toan"]],
+    ["sosach", "scroll-text", "nv.acc.sosach", ["but toan", "so sach", "hach toan", "chung tu", "doi soat", "so cai"]]
+  ];
+  // Summary cards above an accounting module: open, overdue, due today, due in the next 7 days. Counted from the same items the list shows.
+  function accKpiHtml(v) {
+    var L = items(v).filter(function (i) { return !FIN[i.st]; }), t = today(), wk = addDays(t, 7);
+    var over = L.filter(function (i) { return i.over; }).length;
+    var cards = [
+      ["nv.acc.k_open", L.length, ""], ["nv.acc.k_over", over, over ? " warn" : ""],
+      ["nv.acc.k_today", L.filter(function (i) { return i.date === t; }).length, ""],
+      ["nv.acc.k_week", L.filter(function (i) { return !!i.date && i.date > t && i.date <= wk; }).length, ""]
+    ];
+    return '<div class="nv-acc-kpi">' + cards.map(function (c) {
+      return '<div class="nv-acc-card' + c[2] + '"><span class="nv-acc-k">' + esc(tw(c[0])) + "</span><strong>" + c[1] + "</strong></div>";
+    }).join("") + "</div>";
+  }
+  // Desktop left column while an accounting module is open: the eleven modules with their open counts, and a way back.
+  function accSideHtml() {
+    var h = '<div class="nv-title">' + esc(tw("nv.acc.title")) + "</div>";
+    h += '<button type="button" class="nv-li nv-acc-back" data-view="today">' + ic("arrow-left") + '<span class="nv-lbl">' + esc(tw("nv.acc.back")) + "</span></button>";
+    h += '<div class="nv-sep"></div>';
+    h += ACC_LISTS.map(function (L) {
+      var v = "acc:" + L[0], n = items(v).filter(function (i) { return !FIN[i.st]; }).length;
+      return '<button type="button" class="nv-li' + (S.view === v ? " on" : "") + '" data-view="' + v + '">' + ic(L[1]) + '<span class="nv-lbl">' + esc(tw(L[2])) + '</span><span class="nv-n">' + (n || "") + "</span></button>";
+    }).join("");
+    return h;
+  }
+  // The eleven modules as chips above the list, for phones (the desktop uses accSideHtml).
+  function accChipsHtml(v) {
+    return '<div class="nv-acc-mods" role="tablist" aria-label="' + esc(tw("nv.acc.title")) + '">' + ACC_LISTS.map(function (L) {
+      var on = "acc:" + L[0] === v;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="nv-acc-mod' + (on ? " on" : "") + '" data-view="acc:' + L[0] + '">'
+        + ic(L[1]) + "<span>" + esc(tw(L[2])) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  function accNorm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d").replace(/\u0110/g, "d").toLowerCase(); }
+  function accOf(v) { var id = String(v).slice(4); return ACC_LISTS.filter(function (L) { return L[0] === id; })[0] || null; }
+  function accOk(v) { return String(v).indexOf("acc:") === 0 && !!accOf(v); }
+  function accMatch(it, v) {
+    var L = accOf(v);
+    if (!L || !it || FIN[it.st]) return false;
+    var text = accNorm((it.title || "") + " " + (it.desc || ""));
+    var keys = L[0] === "all" ? ACC_LISTS.reduce(function (a, x) { return a.concat(x[3]); }, ["ke toan"]) : L[3];
+    return keys.some(function (k) { return new RegExp("(^|[^a-z0-9])" + k + "($|[^a-z0-9])").test(text); });
+  }
+
+  var model_ = { pulseCalc: pulseCalc, starsOn: starsOn, isTaskItem: isTaskItem, apptState: apptState, habitCalc: habitCalc, habitStats: habitStats, habitLines: habitLines, usualTime: usualTime, model: model, mineModel: mineModel, occursOn: occursOn, nextOcc: nextOcc, prevOcc: prevOcc, repHuman: repHuman, inList: inList, tagsOf: tagsOf, subOrder: subOrder, linksIn: linksIn, byTime: byTime, byTimeline: byTimeline, cronFor: cronFor, javisSchedule: javisSchedule, kanbanState: kanbanState, addDays: addDays, accMatch: accMatch, accLists: ACC_LISTS };
   if (typeof module !== "undefined" && module.exports) { module.exports = model_; return; }
 
   // ---------- page ----------
@@ -943,11 +1006,13 @@
   function viewTitle(v) {
     if (v === "stats") return tw(S.tab === "me" ? "nv.sta.title_me" : "nv.sta.title_ai");
     if (v.indexOf("who:") === 0) return agentName(v.slice(4));
+    if (accOk(v)) return tw(accOf(v)[2]);
     if (v.indexOf("proj:") === 0) { var p = proj(v.slice(5)); return p ? p.name : ""; }
     var L = lists().find(function (x) { return x[0] === v; });
     return L ? tw(L[2]) : "";
   }
   function emptyKey(v) {
+    if (accOk(v)) return "nv.acc.empty";
     if (S.tab === "me") return { today: "nv.empty.me_today", over: "nv.empty.over", rep: "nv.empty.me_rep", done: "nv.empty.done", nodate: "nv.empty.nodate" }[v] || "nv.empty.list";
     return { today: "nv.empty.today", over: "nv.empty.over", rep: "nv.empty.rep", done: "nv.empty.done" }[v] || "nv.empty.list";
   }
@@ -960,9 +1025,10 @@
   }
   function viewHtml(v) {
     var h = '<div class="nv-vh"><h2>' + esc(viewTitle(v)) + "</h2>" + (v === "over" ? overBtn() : "") + "</div>";
+    if (accOk(v)) h += accKpiHtml(v) + (isPhone() ? accChipsHtml(v) : "");
     var me = S.tab === "me";
     if (me && v !== "habit" && v !== "stats") h += pulseHtml(v);
-    var empty = me && v !== "done" && v !== "rep" ? emptyMine(v) : '<div class="nv-empty">' + esc(tw(emptyKey(v))) + "</div>";
+    var empty = me && v !== "done" && v !== "rep" && !accOk(v) ? emptyMine(v) : '<div class="nv-empty">' + esc(tw(emptyKey(v))) + "</div>";
     if (v === "rep") {
       var R = byRepTimeline(M().recurring.filter(function (r) { return !r.habit && (!q() || r.title.toLowerCase().indexOf(q()) >= 0); }));
       if (!me) h += hereRow();
@@ -1105,6 +1171,7 @@
     return h;
   }
   function sideHtml() {
+    if (accOk(S.view)) return accSideHtml();
     var c = counts();
     var h = '<div class="nv-title">' + esc(tw("nv.title")) + "</div>";
     h += lists().map(function (L) {
@@ -2379,7 +2446,7 @@
   function setTab(tab) {
     S.tab = tab; lsSet("tab", tab);
     S.view = lsGet("view." + tab, "today");
-    if (S.view !== "stats" && !lists().some(function (L) { return L[0] === S.view; }) && S.view.indexOf(tab === "me" ? "proj:" : "who:") !== 0) S.view = "today";
+    if (S.view !== "stats" && !lists().some(function (L) { return L[0] === S.view; }) && S.view.indexOf(tab === "me" ? "proj:" : "who:") !== 0 && !accOk(S.view)) S.view = "today";
     S.sel = null; S.phone = { screen: "home" }; render();
     if (tab === "me") morning(false);
   }
@@ -2522,11 +2589,22 @@
     reorderTags(ids);
   }
 
+  // The rail menu asks for an accounting list while the page is already open (javis:nv-acc, console.js ACC_RAIL).
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("javis:nv-acc", function (e) {
+    if (!S || !accOk(e.detail)) return;
+    S.view = e.detail; S.sel = null;
+    if (window.innerWidth <= 760) S.phone = { screen: "list", list: e.detail };
+    render();
+  });
+
   async function mount(el) {
     if (S) unmount();
     var tab = "ai";   // 0.428.0: the page always opens on Javis's tasks; each tab still remembers its list
     S = { root: el, tab: tab, view: lsGet("view." + tab, "today"), q: "", sel: null, layer: null, sheet: null, form: null, hidden: {}, showDone: false,
       hmsgHide: lsGet("hmsgx", "") === isoOf(new Date()), pmsgHide: lsGet("pmsgx", "") === isoOf(new Date()), moreWho: lsGet("moreWho", "") === "1", moreProj: lsGet("moreProj", "") === "1", phone: { screen: "home" }, agents: null, ai: null, me: null, my: null, subOpen: {} };
+    // Kế toán tổng hợp (rail menu, 2026-12-20): the menu item asked for one accounting list before opening the page.
+    var accPend = lsGet("acc.pending", "");
+    if (accPend) { try { localStorage.removeItem(LS + "acc.pending"); } catch (e3) { /* ignore */ } if (accOk(accPend)) { S.view = accPend; if (window.innerWidth <= 760) S.phone = { screen: "list", list: accPend }; } }
     var legacy = lsGet("view", "");   // the old Scheduled link sets "rep" for the Javis tab
     if (legacy) { try { localStorage.removeItem(LS + "view"); } catch (e2) { /* ignore */ } if (legacy === "rep") { S.tab = "ai"; S.view = "rep"; } }
     el.classList.add("nv-root");
@@ -2555,7 +2633,7 @@
       S.qT = setTimeout(function () { if (S && S.root === el) put(S.root.querySelector(".nv-view"), viewHtml(S.view)); }, SEARCH_WAIT_MS);
     });
     var fixView = function () {
-      if (S.view !== "stats" && !lists().some(function (L) { return L[0] === S.view; }) && S.view.indexOf(S.tab === "me" ? "proj:" : "who:") !== 0) S.view = "today";
+      if (S.view !== "stats" && !lists().some(function (L) { return L[0] === S.view; }) && S.view.indexOf(S.tab === "me" ? "proj:" : "who:") !== 0 && !accOk(S.view)) S.view = "today";
     };
     // Seen this page a moment ago: draw that at once, then refresh behind it.
     if (useLast()) { try { fixView(); render(); } catch (e) { S.ai = null; } }

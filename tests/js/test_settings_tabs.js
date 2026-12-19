@@ -9,7 +9,7 @@ const vm = require("node:vm");
 // "settings"); what this test pins about them is read from both files together.
 const src = fs.readFileSync(path.join(__dirname, "../../dashboard/console.js"), "utf8") + "\n" +
   fs.readFileSync(path.join(__dirname, "../../dashboard/console-settings.js"), "utf8");
-const railCtx = { ICON: {}, GICON: {}, t: k => k };
+const railCtx = { ICON: {}, GICON: {}, ic: n => n, t: k => k };   // ic: the Accounting launchers read their icon when drawn
 vm.createContext(railCtx);
 vm.runInContext(src.slice(src.indexOf("  const RAIL_ITEMS ="), src.indexOf("  // Nhãn nhóm chứa")) + "\nglobalThis.groups = railGroups();", railCtx);
 assert.deepEqual(Array.from(railCtx.groups.find(g => g.foot).items, i => i.id), ["models", "resources", "settings", "account"]);  // Models moved under System (owner, 2026-10-28); share left for Brain (2026-12-13)

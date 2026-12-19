@@ -5,7 +5,7 @@
 .nv-root .c-ok { color: var(--nv-ok); } .nv-root .c-ask { color: var(--nv-ask); } .nv-root .c-run { color: var(--nv-run); }
 .nv-root .c-calm, .nv-root .c-mute { color: var(--text3); } .nv-root .c-over { color: var(--nv-over); }
 .nv-root .c-all { color: #14b8a6; } .nv-root .c-today { color: #7bb0fe; } .nv-root .c-week { color: #748397; }
-.nv-root .c-rep { color: #0ea5e9; } .nv-root .c-err { color: var(--nv-ask); } .nv-root .c-done { color: var(--text3); } .nv-root .c-log { color: var(--text3); }
+.nv-root .c-acc { color: #0d9488; } .nv-root .c-rep { color: #0ea5e9; } .nv-root .c-err { color: var(--nv-ask); } .nv-root .c-done { color: var(--text3); } .nv-root .c-log { color: var(--text3); }
 .nv-root .agent-avatar .aa-eyes { animation: none !important; }   /* small avatars stand still (owner, 30/10) */
 /* 0.429.0: a chatbot that owns jobs but whose assistant is not in this brain: its icon in a round chip */
 .nv-botav { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--surface-3); color: var(--text2, var(--text)); }
@@ -60,6 +60,21 @@
 .nv-ask-n { color: var(--text3); font-size: 14px; }
 .nv-vh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
 .nv-vh h2 { margin: 0; font-size: 20px; }
+.nv-acc-mods { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 0 10px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.nv-acc-mods::-webkit-scrollbar { display: none; }
+.nv-acc-mod { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 999px;
+  background: var(--nv-panel); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.nv-acc-mod:hover { background: var(--surface-2); }
+.nv-acc-mod.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.nv-acc-mod svg { width: 15px; height: 15px; flex: none; }
+.nv-acc-back { color: var(--text3); }
+.nv-acc-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.nv-acc-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--nv-panel);
+  border: 1px solid var(--hairline); border-radius: 12px; }
+.nv-acc-k { font-size: 12.5px; color: var(--text3); }
+.nv-acc-card strong { font-size: 22px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.nv-acc-card.warn strong { color: var(--red); }
+@media (max-width: 560px) { .nv-acc-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .nv-day { display: flex; align-items: center; gap: 8px; margin: 16px 4px 6px; font-weight: 700; font-size: 15px; }
 .nv-day span { color: var(--text3); font-weight: 500; }
 .nv-day.over-h { color: var(--nv-over); }
