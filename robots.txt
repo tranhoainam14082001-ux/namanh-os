@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tranhoainam14082001-ux.github.io/namanh-os/sitemap.xml
