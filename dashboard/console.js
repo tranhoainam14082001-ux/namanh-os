@@ -124,7 +124,7 @@
   // Thứ tự & thành viên đổi ở đây; RAIL_ITEMS vẫn là nguồn icon/label + tra cứu cho go().
   const RAIL_GROUPS = [
     // Voice commands use stable group ids. Keep Work first and System pinned at the bottom.
-    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "workspace", "teams", "conversations"] },
+    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "nm_ketoan", "nm_ketoan_bot", "workspace", "teams", "conversations"] },
     { id: "bo_nao", get label() { return t("nav.group.bo_nao"); },      icon: GICON.bo_nao,      ids: ["home", "files", "learn", "share"] },
     // 0.347.0: the "Code" group is gone (owner, 27/10/2026): every chat now works in a folder and
     // can code, so a separate Coding area is redundant. Terminal lives here; Coding stays a real
@@ -147,6 +147,17 @@
   }
   const railGroupByLabel = (label) => RAIL_GROUPS.find(g => g.label === label);
   const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));
+  // NAMANH.OS: ke toan: hai muc ngay duoi Nhiem vu. Khong phai trang: `launch` goi namanh-ketoan-ui.js.
+  RAIL_BY_ID.nm_ketoan = {
+    id: "nm_ketoan", icon: ic("file-spreadsheet"),
+    get label() { const k = "rail.nm_ketoan"; const s = t(k); return s && s !== k ? s : "Kế toán NAMANH"; },
+    launch() { if (window.NamanhKetoan) window.NamanhKetoan.open(); },
+  };
+  RAIL_BY_ID.nm_ketoan_bot = {
+    id: "nm_ketoan_bot", icon: ic("bot"),
+    get label() { const k = "rail.nm_ketoan_bot"; const s = t(k); return s && s !== k ? s : "Kế Toán AI"; },
+    launch() { if (window.NamanhKetoan) window.NamanhKetoan.openBot(); },
+  };
   // NAMANH.OS: muc ho tro khach hang: dong rieng, khong thuoc nhom nao (buoc 2b). Khong phai trang: co `launch`
   // nen nav.go() chi mo tab moi roi dung, khong doi trang.
   RAIL_BY_ID.nm_ho_tro = {
