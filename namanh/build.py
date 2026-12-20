@@ -122,7 +122,7 @@ def main():
     html_txt = idx_html.read_text(encoding='utf-8')
     if 'namanh-ketoan-ui.js' not in html_txt:
         idx_html.write_text(
-            html_txt.replace('</body>', '  <script src="/static/namanh-ketoan-ui.js?v=1"></script>\n</body>', 1),
+            html_txt.replace('</body>', '  <script src="/static/namanh-ketoan-ui.js?v=2"></script>\n</body>', 1),
             encoding='utf-8',
         )
 

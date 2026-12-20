@@ -29,41 +29,133 @@
       "Điều cấm: không bịa số liệu, mã số thuế, số hoá đơn; không nộp tờ khai hay phát hành hoá đơn thay chủ, vì cần kế toán có chứng chỉ và nhà cung cấp hoá đơn được cấp phép."
     ].join("\n")
   };
-  var overlay = null;
+  var overlay = null, chat = null, showChat = null;
 
   function close() {
+    if (chat && chat.ws) { try { chat.ws.close(); } catch (e) {} }
+    chat = null;
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    overlay = null;
+    overlay = null; showChat = null;
     document.removeEventListener("keydown", onKey, true);
   }
   function onKey(e) { if (e.key === "Escape") close(); }
 
-  function open() {
+  function mk(tag, style, text) {
+    var n = document.createElement(tag);
+    if (style) n.setAttribute("style", style);
+    if (text) n.textContent = text;
+    return n;
+  }
+  var BTN = "border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.18)";
+
+  function ensureSession() {
+    var key = "namanh_ketoan_sid";
+    var sid = "";
+    try { sid = localStorage.getItem(key) || ""; } catch (e) {}
+    if (sid) return Promise.resolve(sid);
+    var fd = new FormData();
+    fd.append("brain", "brain"); fd.append("channel", "agent:" + SLUG); fd.append("project_id", "");
+    return fetch("/sessions/new", { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.id) throw new Error("no session");
+        try { localStorage.setItem(key, d.id); } catch (e) {}
+        return d.id;
+      });
+  }
+
+  // Khung chat nhung ngay trong cong cu: nhan tin truc tiep cho tro ly Ke Toan AI qua cung kenh /ws cua khung chat chinh.
+  function buildChat(host) {
+    var st = { ws: null, sid: "", busy: false, cur: null, ready: false };
+    chat = st;
+    var head = mk("div", "flex:none;padding:10px 14px;font:700 14px system-ui,sans-serif;color:#e6edf7;border-bottom:1px solid #1e2b47;background:#0b1224", "Kế Toán AI");
+    var list = mk("div", "flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px");
+    var note = mk("div", "flex:none;padding:0 14px 6px;font:12px system-ui,sans-serif;color:#8da2c0", "");
+    var row = mk("div", "flex:none;display:flex;gap:8px;padding:10px;border-top:1px solid #1e2b47;background:#0b1224");
+    var ta = mk("textarea", "flex:1;resize:none;height:44px;border-radius:10px;border:1px solid #1e2b47;background:#0f172a;color:#e6edf7;padding:8px 10px;font:14px system-ui,sans-serif;outline:none");
+    ta.placeholder = "Hỏi về định khoản, thuế, số liệu... (Enter để gửi)";
+    var send = mk("button", "border:0;border-radius:10px;padding:0 16px;cursor:pointer;font:700 13px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#0284c7,#2563eb)", "Gửi");
+    row.appendChild(ta); row.appendChild(send);
+    host.appendChild(head); host.appendChild(list); host.appendChild(note); host.appendChild(row);
+
+    function bubble(who, text) {
+      var me = who === "me";
+      var b = mk("div", "max-width:92%;white-space:pre-wrap;word-break:break-word;border-radius:12px;padding:8px 12px;font:14px/1.45 system-ui,sans-serif;align-self:" + (me ? "flex-end" : "flex-start") + ";color:#e6edf7;background:" + (me ? "linear-gradient(135deg,#0369a1,#2563eb)" : "#16213a"), text);
+      list.appendChild(b); list.scrollTop = list.scrollHeight;
+      return b;
+    }
+    function setBusy(v) { st.busy = v; send.textContent = v ? "Đang trả lời..." : "Gửi"; send.style.opacity = v ? ".6" : "1"; }
+    function connect() {
+      var proto = location.protocol === "https:" ? "wss://" : "ws://";
+      var ws = new WebSocket(proto + location.host + "/ws");
+      st.ws = ws;
+      ws.onopen = function () { st.ready = true; note.textContent = ""; };
+      ws.onclose = function () { st.ready = false; if (chat === st) { note.textContent = "Mất kết nối, đang nối lại..."; setTimeout(function () { if (chat === st) connect(); }, 2000); } };
+      ws.onmessage = function (ev) {
+        var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+        if (!d || (d.session_id && d.session_id !== st.sid)) return;
+        if (d.type === "stream" && st.busy) {
+          if (!st.cur) st.cur = bubble("bot", "");
+          st.cur.textContent += d.content || ""; list.scrollTop = list.scrollHeight;
+        } else if (d.type === "response" && st.busy) {
+          var txt = String(d.content || "");
+          if (txt.trim() || st.cur) { if (!st.cur) st.cur = bubble("bot", ""); if (txt.trim()) st.cur.textContent = txt; }
+          list.scrollTop = list.scrollHeight;
+        } else if (d.type === "error" && st.busy) {
+          bubble("bot", "Lỗi: " + String(d.content || d.message || "không rõ"));
+        } else if (d.type === "turn_done" && st.busy) {
+          st.cur = null; setBusy(false); note.textContent = "";
+        } else if ((d.type === "thinking" || d.type === "tool_call") && st.busy && !st.cur) {
+          note.textContent = "Kế Toán AI đang xử lý...";
+        }
+      };
+    }
+    function submit() {
+      var text = ta.value.trim();
+      if (!text || st.busy || !st.ready || !st.sid) return;
+      ta.value = "";
+      bubble("me", text); st.cur = null; setBusy(true); note.textContent = "Kế Toán AI đang xử lý...";
+      st.ws.send(JSON.stringify({ message: text, brain: "brain", session_id: st.sid, voice: false, origin_chat: "", voice_input: false, wf_run: false }));
+    }
+    send.onclick = submit;
+    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
+    note.textContent = "Đang chuẩn bị trợ lý...";
+    bubble("bot", "Chào anh, em là Kế Toán AI. Anh cứ hỏi ngay ở đây về định khoản, thuế, đối chiếu sổ sách. Dữ liệu trong công cụ em không tự đọc được, anh dán số liệu vào nhé.");
+    ensureBot().then(function (ok) {
+      if (!ok) throw new Error("bot");
+      return ensureSession();
+    }).then(function (sid) { st.sid = sid; connect(); })
+      .catch(function () { note.textContent = "Chưa tạo được trợ lý Kế Toán AI trên máy này."; });
+  }
+
+  function open(withChat) {
     if (overlay) { close(); return; }
-    overlay = document.createElement("div");
-    overlay.setAttribute("style", "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#070b16");
-    var bar = document.createElement("div");
-    bar.setAttribute("style", "flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;color:#e6edf7;font:600 14px system-ui,sans-serif;background:linear-gradient(100deg,#0369a1,#2563eb 55%,#4f8cff)");
-    var back = document.createElement("button");
-    back.type = "button";
-    back.textContent = "\u2190 Quay lại";
-    back.setAttribute("style", "border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.18)");
-    back.onclick = close;
-    var ttl = document.createElement("span");
-    ttl.textContent = "Kế toán NAMANH";
-    var bot = document.createElement("button");
+    overlay = mk("div", "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#070b16");
+    var bar = mk("div", "flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;color:#e6edf7;font:600 14px system-ui,sans-serif;background:linear-gradient(100deg,#0369a1,#2563eb 55%,#4f8cff)");
+    var back = mk("button", BTN, "\u2190 Quay lại");
+    back.type = "button"; back.onclick = close;
+    var ttl = mk("span", "", "Kế toán NAMANH");
+    var bot = mk("button", "margin-left:auto;" + BTN, "Hỏi Kế Toán AI");
     bot.type = "button";
-    bot.textContent = "Hỏi Kế Toán AI";
-    bot.setAttribute("style", "margin-left:auto;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.18)");
-    bot.onclick = function () { close(); openBot(); };
     bar.appendChild(back); bar.appendChild(ttl); bar.appendChild(bot);
-    var fr = document.createElement("iframe");
+    var body = mk("div", "flex:1;min-height:0;display:flex");
+    var fr = mk("iframe", "flex:1;min-width:0;border:0;background:#070b16");
     fr.src = "/static/namanh-ketoan.html";
     fr.title = "NAMANH Accounting";
-    fr.setAttribute("style", "flex:1;width:100%;border:0;background:#070b16");
-    overlay.appendChild(bar); overlay.appendChild(fr);
+    var side = mk("div", "flex:none;width:400px;max-width:45vw;display:none;flex-direction:column;border-left:1px solid #1e2b47;background:#070b16");
+    body.appendChild(fr); body.appendChild(side);
+    overlay.appendChild(bar); overlay.appendChild(body);
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKey, true);
+    var built = false;
+    function toggle(show) {
+      var on = show === undefined ? side.style.display === "none" : show;
+      side.style.display = on ? "flex" : "none";
+      if (on && !built) { built = true; buildChat(side); }
+    }
+    showChat = toggle;
+    bot.onclick = function () { toggle(); };
+    if (withChat === true) toggle(true);
   }
 
   function ensureBot() {
@@ -78,13 +170,11 @@
       .catch(function () { return false; });
   }
 
+  // Muc menu "Ke Toan AI": mo cong cu kem khung chat ben canh, khong roi trang.
   function openBot() {
-    ensureBot().then(function (ok) {
-      var W = window.JavisWorkspace;
-      if (ok && W && W.openCommand) { W.openCommand("agent", SLUG); return; }
-      if (window.JavisNav && window.JavisNav.go) window.JavisNav.go("workspace");
-    });
+    if (overlay) { if (showChat) showChat(true); return; }
+    open(true);
   }
 
-  window.NamanhKetoan = { open: open, openBot: openBot, close: close };
+  window.NamanhKetoan = { open: function () { open(false); }, openBot: openBot, close: close };
 })();
