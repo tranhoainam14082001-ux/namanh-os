@@ -40,6 +40,11 @@
   }
   function onKey(e) { if (e.key === "Escape") close(); }
 
+  function isPhone() {
+    var w = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999);
+    var ua = /Android|iP(hone|od)/i.test(navigator.userAgent || "");
+    return w < 900 || ua;
+  }
   function mk(tag, style, text) {
     var n = document.createElement(tag);
     if (style) n.setAttribute("style", style);
@@ -68,18 +73,30 @@
   function buildChat(host) {
     var st = { ws: null, sid: "", busy: false, cur: null, ready: false };
     chat = st;
-    var head = mk("div", "flex:none;padding:10px 14px;font:700 14px system-ui,sans-serif;color:#e6edf7;border-bottom:1px solid #1e2b47;background:#0b1224", "Kế Toán AI");
-    var list = mk("div", "flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px");
+    var head = mk("div", "flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;color:#e6edf7;border-bottom:1px solid #1e2b47;background:linear-gradient(100deg,#0369a1,#2563eb 60%,#4f8cff)");
+    var av = mk("div", "flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 13px system-ui,sans-serif;background:rgba(255,255,255,.2)", "KT");
+    var ht = mk("div", "flex:1;min-width:0;font:700 15px system-ui,sans-serif;line-height:1.2");
+    ht.appendChild(document.createTextNode("Kế Toán AI"));
+    var sub = mk("div", "font:400 12px system-ui,sans-serif;opacity:.85", "Trợ lý kế toán NAMANH");
+    ht.appendChild(sub);
+    head.appendChild(av); head.appendChild(ht);
+    if (host.getAttribute("data-phone") === "1") {
+      var xb = mk("button", "flex:none;width:36px;height:36px;border:0;border-radius:50%;cursor:pointer;font:600 20px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.2)", "\u00D7");
+      xb.type = "button"; xb.setAttribute("aria-label", "Đóng"); xb.onclick = function () { host.style.display = "none"; };
+      head.appendChild(xb);
+    }
+    var list = mk("div", "flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:10px");
     var note = mk("div", "flex:none;padding:0 14px 6px;font:12px system-ui,sans-serif;color:#8da2c0", "");
     var chips = mk("div", "flex:none;display:none;flex-wrap:wrap;gap:6px;padding:8px 10px 0;background:#0b1224");
-    var row = mk("div", "flex:none;display:flex;align-items:flex-end;gap:6px;padding:10px;background:#0b1224");
-    var IB = "flex:none;width:38px;height:38px;border:1px solid #1e2b47;border-radius:10px;cursor:pointer;font:600 17px system-ui,sans-serif;color:#e6edf7;background:#0f172a";
+    var row = mk("div", "flex:none;display:flex;align-items:flex-end;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b1224;border-top:1px solid #1e2b47");
+    var IB = "flex:none;width:40px;height:40px;border:1px solid #1e2b47;border-radius:50%;cursor:pointer;font:600 17px system-ui,sans-serif;color:#e6edf7;background:#0f172a";
     var plus = mk("button", IB, "+"); plus.type = "button"; plus.title = "Đính kèm ảnh, tài liệu";
     var mic = mk("button", IB, "\uD83C\uDFA4"); mic.type = "button"; mic.title = "Nói để nhập chữ";
     var fi = mk("input"); fi.type = "file"; fi.multiple = true; fi.style.display = "none";
-    var ta = mk("textarea", "flex:1;min-width:0;resize:none;height:38px;max-height:140px;border-radius:10px;border:1px solid #1e2b47;background:#0f172a;color:#e6edf7;padding:8px 10px;font:14px system-ui,sans-serif;outline:none");
-    ta.placeholder = "Hỏi về định khoản, thuế, số liệu... (dán ảnh được)";
-    var send = mk("button", "flex:none;height:38px;border:0;border-radius:10px;padding:0 14px;cursor:pointer;font:700 13px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#0284c7,#2563eb)", "Gửi");
+    var ta = mk("textarea", "flex:1;min-width:0;resize:none;height:40px;max-height:140px;box-sizing:border-box;border-radius:20px;border:1px solid #1e2b47;background:#0f172a;color:#e6edf7;padding:9px 14px;font:16px/1.3 system-ui,sans-serif;outline:none");
+    ta.placeholder = "Nhập câu hỏi...";
+    ta.addEventListener("input", function () { ta.style.height = "40px"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; });
+    var send = mk("button", "flex:none;height:40px;border:0;border-radius:20px;padding:0 16px;cursor:pointer;font:700 13px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#0284c7,#2563eb)", "Gửi");
     row.appendChild(plus); row.appendChild(mic); row.appendChild(ta); row.appendChild(send); row.appendChild(fi);
     host.appendChild(head); host.appendChild(list); host.appendChild(note); host.appendChild(chips); host.appendChild(row);
 
@@ -140,7 +157,7 @@
 
     function bubble(who, text) {
       var me = who === "me";
-      var b = mk("div", "max-width:92%;white-space:pre-wrap;word-break:break-word;border-radius:12px;padding:8px 12px;font:14px/1.45 system-ui,sans-serif;align-self:" + (me ? "flex-end" : "flex-start") + ";color:#e6edf7;background:" + (me ? "linear-gradient(135deg,#0369a1,#2563eb)" : "#16213a"), text);
+      var b = mk("div", "max-width:88%;white-space:pre-wrap;word-break:break-word;border-radius:12px;padding:8px 12px;font:15px/1.45 system-ui,sans-serif;align-self:" + (me ? "flex-end" : "flex-start") + ";color:#e6edf7;background:" + (me ? "linear-gradient(135deg,#0369a1,#2563eb)" : "#16213a"), text);
       list.appendChild(b); list.scrollTop = list.scrollHeight;
       return b;
     }
@@ -183,7 +200,7 @@
           (text || "Hãy đọc (các) file trên và phản hồi, tóm tắt nội dung chính.");
       }
       var shown = (ok.length ? "\uD83D\uDCCE " + ok.map(function (a) { return a.name; }).join(", ") + (text ? "\n" : "") : "") + text;
-      ta.value = ""; atts = []; paintChips();
+      ta.value = ""; ta.style.height = "40px"; atts = []; paintChips();
       bubble("me", shown); st.cur = null; setBusy(true); note.textContent = "Kế Toán AI đang xử lý...";
       st.ws.send(JSON.stringify({ message: out, brain: "brain", session_id: st.sid, voice: false, origin_chat: "", voice_input: false, wf_run: false }));
     }
@@ -200,7 +217,7 @@
 
   function open(withChat) {
     if (overlay) { close(); return; }
-    overlay = mk("div", "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#070b16");
+    overlay = mk("div", "position:fixed;left:0;top:0;right:0;bottom:0;height:100vh;height:100dvh;z-index:9000;display:flex;flex-direction:column;background:#070b16");
     var bar = mk("div", "flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;color:#e6edf7;font:600 14px system-ui,sans-serif;background:linear-gradient(100deg,#0369a1,#2563eb 55%,#4f8cff)");
     var back = mk("button", BTN, "\u2190 Quay lại");
     back.type = "button"; back.onclick = close;
@@ -210,10 +227,10 @@
     bar.appendChild(back); bar.appendChild(ttl); bar.appendChild(bot);
     var body = mk("div", "flex:1;min-height:0;display:flex;position:relative");
     var fr = mk("iframe", "flex:1;min-width:0;border:0;background:#070b16");
-    fr.src = "/static/namanh-ketoan.html?v=2";
+    fr.src = "/static/namanh-ketoan.html?v=3";
     fr.title = "NAMANH Accounting";
-    var phone = window.innerWidth < 760;
-    var side = mk("div", phone ? "position:absolute;inset:0;z-index:2;display:none;flex-direction:column;background:#070b16" : "flex:none;width:400px;max-width:45vw;display:none;flex-direction:column;border-left:1px solid #1e2b47;background:#070b16");
+    var phone = isPhone();
+    var side = mk("div", phone ? "position:fixed;left:0;top:0;right:0;bottom:0;height:100vh;height:100dvh;z-index:9100;display:none;flex-direction:column;background:#070b16;padding-bottom:env(safe-area-inset-bottom)" : "flex:none;width:400px;max-width:45vw;display:none;flex-direction:column;border-left:1px solid #1e2b47;background:#070b16");
     body.appendChild(fr); body.appendChild(side);
     overlay.appendChild(bar); overlay.appendChild(body);
     document.body.appendChild(overlay);
@@ -222,7 +239,7 @@
     function toggle(show) {
       var on = show === undefined ? side.style.display === "none" : show;
       side.style.display = on ? "flex" : "none";
-      if (on && !built) { built = true; buildChat(side); }
+      if (on && !built) { built = true; side.setAttribute("data-phone", phone ? "1" : "0"); buildChat(side); }
     }
     showChat = toggle;
     bot.onclick = function () { toggle(); };
