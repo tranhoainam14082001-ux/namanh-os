@@ -165,6 +165,11 @@
     get label() { const k = "rail.nm_ho_tro"; const s = t(k); return s && s !== k ? s : "Hỗ trợ khách hàng"; },
     launch() { window.open("https://zalo.me/0762387470", "_blank", "noopener,noreferrer"); },
   };
+  // 2026-12-20: own profile picture as the Account icon.
+  Object.defineProperty(RAIL_BY_ID.account, "icon", { get() {
+    const u = typeof window !== "undefined" && window.JavisAccount ? window.JavisAccount.avatar() : "";
+    return u ? '<img class="rail-av" src="' + esc(u) + '" alt="">' : ICON.account;
+  } });
   // Rows that stand ALONE at the very top of the rail, outside every group: no header, never folded, always on screen.
   // 2026-11-05 (owner): "phần trò chuyện tách luôn ra làm mục đầu tiên". Not a group, so voice commands that open a
   // group (ui_targets.GROUPS) never see it; opening the page itself works as before.
@@ -230,7 +235,7 @@
   // writes the browser's shared key (the owner's on a shared device).
   function memberLang(me) {
     const I = window.JavisI18n, langs = (me && me.ui_langs) || [];
-    const mine = String(((me || {}).prefs || {}).ui_lang || "");
+    const mine = String(((me || {}).prefs || {}).ui_lang || (me || {}).default_language || "");
     if (I && mine && langs.some(l => l.ma === mine) && mine !== I.lang()) I.init(mine);
     const wrap = document.getElementById("railLangWrap"), sel = document.getElementById("railLang");
     if (!wrap || !sel || langs.length < 2) return;
@@ -3668,6 +3673,7 @@
         <button type="button" role="tab" data-ac-tab="security" aria-controls="acPanelSecurity" aria-selected="${acTab === "security"}" tabindex="${acTab === "security" ? 0 : -1}">${ic("shield")}<span>${esc(t("sec.tab_security"))}</span><i class="ach-dot" id="secTabDot" aria-hidden="true"></i></button>
       </div>
       <div id="acPanelAccount" role="tabpanel" ${acTab === "account" ? "" : "hidden"}>
+      <div class="cview-section"><div class="ac-pp" id="acProfile"></div></div>
       <div class="cview-section">
         <h3>Workspace</h3>
         <div class="gcard" style="max-width:560px">
@@ -3746,6 +3752,9 @@
     });
     renderSecurity();
     renderForgot(document.getElementById("acForgot"));
+    // 2026-12-20: the owner's own profile picture.
+    if (window.JavisNapCham) window.JavisNapCham.goi("account", () => window.JavisProfilePicture.render(
+      document.getElementById("acProfile"), { name: auth.username || s.workspace_name || "", role: t("pp.role_owner"), fresh: true })).catch(() => {});
     const wsStatus = document.getElementById("acWsStatus");
     document.getElementById("acWsSave").onclick = async () => {
       wsStatus.textContent = window.t("settings.saving");

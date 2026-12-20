@@ -6,6 +6,38 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.770.1] - 2026-12-21
+### Bảo mật
+- **Sub Brain riêng của một người chỉ người đó và chủ máy mở được.** Trước đây tài khoản khác đọc được nếu được cấp
+- **Xoá một người không làm Sub Brain riêng của họ mở ra cho người khác.** Thư mục ở lại, chỉ chủ máy mở được, cho tới
+- **Câu hỏi quyền về brain nay cho biết đó là brain chính hay Sub Brain.**
+
+## [0.770.0] - 2026-12-21
+### Cải thiện
+- **Javis dùng tiếng Anh khi thiết lập lần đầu.** Người đang dùng tiếng Việt vẫn giữ tiếng Việt. Trong Cài đặt, bạn có thể chọn để Javis trả lời theo giao diện, theo tin nhắn hoặc bằng một ngôn ngữ cố định.
+- Việc mới trên bảng Nhiệm vụ ghi nhớ ngôn ngữ khi được giao. Lời xin cấp quyền và báo hết lượt có bản tiếng Anh.
+
+## [0.769.0] - 2026-12-20
+### Thêm mới
+- **Ảnh đại diện của riêng mỗi người trên trang Tài khoản.** Chủ máy và mọi tài khoản khác đều thêm, đổi hay xoá được ảnh của mình: chọn ảnh, kéo cho vừa khung tròn, ảnh được cắt vuông, thu còn 256 x 256 và nén sang WebP ngay trên máy trước khi gửi, nên chỉ nặng vài chục KB và không mang theo nơi chụp. Ảnh hiện ở mục Tài khoản trên menu và cạnh tin nhắn của người đó trong trang Nhóm. Không ai đổi được ảnh của người khác.
+
+## [0.768.0] - 2026-12-20
+### Cải thiện
+- **Gói trên Javis Store cài xong là bật, thẻ không còn nút Tắt.** Không dùng gói nào thì bấm Gỡ cài đặt. Màn đồng ý cài bỏ công tắc "Bật ngay sau khi cài", kể cả gói có chạy mã, nhưng vẫn hiện đủ cảnh báo mã. Gói nào đang tắt sẵn từ trước thì thẻ có nút Bật để khỏi kẹt.
+
+## [0.767.0] - 2026-12-20
+### Thêm mới
+- **Javis đếm số máy đang cài, bật sẵn.** Mỗi ngày một lần Javis gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng plugin phân quyền (gói trả phí) hay không. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn. Máy chủ đếm không lưu IP, chỉ giữ tổng theo ngày và xoá mọi thứ cũ hơn 12 tháng.
+- **Tắt ở cuối trang Cài đặt,** công tắc "Thống kê số máy dùng Javis" cạnh số phiên bản. Tắt rồi thì không gửi gì nữa. Địa chỉ máy đếm: api.javisos.com.
+
+## [0.766.0] - 2026-12-20
+### Thêm mới
+- **Mỗi người có tài khoản riêng có thể có Sub Brain riêng của một brain chính.** Họ mở, ghi vào đó và đọc brain chính qua đó mà không cần tick quyền nào; chat mới của họ mở thẳng ở đó, bộ chọn brain hiện nó đầu tiên với nhãn "Của bạn".
+- **Sub Brain riêng là của người đó.** Người khác không ghi vào được, chỉ đọc khi được cấp như một brain thường; thư mục riêng của chủ trong brain chính vẫn đóng.
+- **Xoá tài khoản thì Sub Brain ở lại và thành của chủ.** Tài khoản mới trùng tên không nhận lại nó; khoá tài khoản thì dữ liệu giữ nguyên.
+### Bảo mật
+- **Nhập một brain từ file zip luôn bỏ thông tin chủ sở hữu và brain chính.** Brain nhập vào là brain chính, không thuộc về ai; muốn biến nó thành Sub Brain của ai thì chủ tự làm. Không có nhà cấp quyền thì Sub Brain riêng cũng đóng như mọi thứ khác.
+
 ## [0.765.3] - 2026-12-19
 ### Sửa lỗi
 - **Hội thoại mới hiện ngay model bạn chọn**, kể cả khi model mặc định đã hết lượt. Javis đợi lưu lựa chọn rồi mới gửi tin đầu. Khi bạn chưa chọn, Javis ưu tiên model còn dùng được mà bạn chọn nhiều nhất trong 30 hội thoại gần đây có chọn tay ở cùng bộ não. Các lần tự chuyển dự phòng không được tính.

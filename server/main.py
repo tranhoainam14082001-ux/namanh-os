@@ -14,6 +14,7 @@ import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
 import sub_brain     # bộ não con: một brain lồng dưới bộ não chính, đọc được bộ não chính (F1, 2026-12-16)
+import own_sub_brain  # the own Sub Brain of an account: opened and written without a grant (D11, 2026-12-18)
 import vault_tree_prefs   # pinned folders and folders open by default in the Vault tree (2026-11-11)
 import default_brain   # which brain is the default: a choice since 2026-11-09, `Brain Default` until one is made
 import kept            # values the event loop reads from memory instead of waiting for the disk (2026-11-13)
@@ -190,6 +191,7 @@ import usage_index   # dashboard token: index log thô Claude+Codex + query summ
 import usage_parsers as up_parsers   # bảng giá + khớp model, dùng chung với indexer
 import usage_saving   # tiết kiệm đối chứng ngược, mốc sự kiện, dự báo, ngân sách
 import context_runtime   # Phase 0-8: trace + Registry/Resolver/Compiler + canary paths
+import install_ping      # daily install count: a turn starting is activity (install_ping.py)
 import turn_context      # who is talking in this turn, for tool hooks (`turn` in pre/post_tool_call)
 import identity          # which account a request or a dashboard turn belongs to
 import accounts          # the accounts of this install besides the owner's
@@ -248,6 +250,7 @@ import bot_owner_identity  # who the owner is in a bot turn: code decides, never
 import chatbot_runtime   # bộ giám sát Bot chuyên trách (mỗi bot một poller Telegram)
 import agent_avatar
 import avatar_upload   # ảnh đại diện tự tải lên của trợ lý và nhóm (0.176.0)
+import profile_picture  # each signed-in person's own profile picture (2026-12-20)
 import chat_delete_files   # the files sent in a chat are deleted with it (2026-12-05)
 import staging_area        # each account has its own part of the chat upload area (A2, 2026-12-15)
 import agent_tags   # tag của agent (0.100.0): nhiều tag, nhóm cũ thành một tag
@@ -1426,15 +1429,10 @@ def _lang_turn_text(message: str) -> str:
 
 
 def _background_lang_decision():
-    """`lang.resolve_background`: the task's own language. Never raises (a broken setting = follow the task).
-
-    No Settings pin since 2026-11-15 (owner: the language setting is the interface's only); `ui_lang` only names
-    the language of the clock line and skill list."""
-    try:
-        lc = (cfgmod.read_settings() or {}).get("locale") or {}
-    except Exception:  # noqa: BLE001
-        lc = {}
-    return lang_mod.resolve_background(ui_lang=lc.get("ui_lang") or "")
+    pin = localefmt.output_language()
+    if pin:
+        return lang_mod.resolve(reply_pref=pin)
+    return lang_mod.resolve_background(ui_lang=localefmt.ngon_ngu_giao_dien())
 
 
 def migrate_reply_lang_to_profile() -> str:
@@ -1957,6 +1955,17 @@ def _page_member(request) -> bool:
     return who.known and not who.is_owner
 
 
+def _page_avatar(request) -> str:
+    """The address of the profile picture of whoever the page is served to (profile_picture.url), "" for none."""
+    who = identity.of(request)
+    if not who.known:
+        return ""
+    try:
+        return profile_picture.url(who.user_id)
+    except Exception:  # noqa: BLE001 - a picture is decoration; the page is served either way
+        return ""
+
+
 @app.get("/")
 async def root(request: Request = None):
     html = (DASHBOARD_PATH / "index.html").read_text(encoding="utf-8")
@@ -2004,6 +2013,7 @@ async def root(request: Request = None):
     # Operator theme (STATE_DIR/branding/theme.css): outside the code tree, survives updates.
     html = _inject_brand_theme(html)
     member = _page_member(request)
+    me_avatar = await asyncio.to_thread(_page_avatar, request)
     moc = ('<script id="javis-fresh" type="application/json">'
            # `up` (2026-11-09): seconds since this server process started; the start-up screen says a fresh restart
            # can take a little longer (boot-splash.js).
@@ -2011,7 +2021,10 @@ async def root(request: Request = None):
            # it before its first request and never asks an owner route (dashboard/account-mode.js). Only a hint for
            # what to draw: every route still checks on the server.
            + json.dumps({"version": ver, "assets": fps, "up": int(time.time() - _PROCESS_STARTED),
-                         **({"member": True} if member else {})}, ensure_ascii=False)
+                         **({"member": True} if member else {}),
+                         # `me_avatar` (2026-12-20): where the signed-in person's own profile picture loads from, for
+                         # the Account item of the menu (account-mode.js). Absent when they have none.
+                         **({"me_avatar": me_avatar} if me_avatar else {})}, ensure_ascii=False)
            + "</script>\n</head>")
     html = html.replace("</head>", moc, 1)
     headers = {"Cache-Control": "no-cache, no-store, must-revalidate"}
@@ -2197,6 +2210,8 @@ def _setup_profile(cfg, raw):
         return False
     lc = cfg.setdefault("locale", {})
     lang = lang_registry.chuan_hoa(str(profile.get("ui_lang") or ""))
+    if not lang and not lc.get("ui_lang"):
+        lang = "en"
     if lang:
         lc["ui_lang"], lc["ui_lang_nguon"] = lang, "chon"
         _doi_ngon_ngu_hat_giong(lang)
@@ -2244,6 +2259,9 @@ def _create_admin(request, username, password, setup_token, onboarding, db, cfg,
         # Step 1 of the wizard (language, timezone, names) came with the form: go on to the AI step. A page from before
         # 2026-12-14 sends none and resumes on that step instead, now step 1.
         cfg["setup_step"] = 3 if _setup_profile(cfg, profile) else 2
+    if not cfg.get("setup_done") and not cfgmod.owner_known(cfg) and not cfg.get("locale", {}).get("ui_lang"):
+        cfg.setdefault("locale", {}).update(ui_lang="en", ui_lang_nguon="chon")
+        _doi_ngon_ngu_hat_giong("en")
     h, salt = cfgmod.hash_password(password)
     # Keep a 2FA config left by /auth/disable (0.224.0): it comes back in force with the new password.
     cfg["auth"] = {**cfgmod.kept_totp(cfg), "username": username.strip() or "admin",
@@ -7995,6 +8013,14 @@ async def _warm_shared_ssl():
 
 
 @app.on_event("startup")
+async def _install_count_on_start():
+    """The daily install count (install_ping.py): the server starting is activity. Starts a daemon thread and returns
+    at once; with no counting server configured, or the Settings switch off, nothing is sent."""
+    import install_ping
+    install_ping.poke("start")
+
+
+@app.on_event("startup")
 async def _usage_ledger_compact_on_start():
     """2026-11-13: drop the Team replay snapshots earlier versions kept in usage.json (usage_store._TEAM_SNAPSHOTS).
 
@@ -9909,6 +9935,12 @@ async def settings_set(section: str = Form(...), data: str = Form("{}")):
         # {"ok": true} và nút vẫn hiện "Đã lưu". Một cụm cài đặt mới mà quên nhánh của nó thì
         # người dùng bấm lưu, thấy báo thành công, F5 xong mất sạch - không lỗi, không log.
         lc = cfg.setdefault("locale", {})
+        if "output_language" in patch:
+            mode = patch["output_language"]
+            if not isinstance(mode, str) or (mode not in ("interface", "auto") and mode not in lang_registry.LANGS):
+                return JSONResponse({"ok": False, "error": localefmt.chu(
+                    "Ngôn ngữ trả lời không hợp lệ", "Invalid response language")}, status_code=400)
+            lc["output_language"] = mode
         if "reply_lang" in patch:
             # 2026-11-15 (owner): the language setting is the interface's only; Javis replies in the language of
             # whoever writes. A page cached from before may still send a pin: it is not stored.
@@ -9948,6 +9980,8 @@ async def settings_set(section: str = Form(...), data: str = Form("{}")):
     elif section == "general":
         if "workspace_name" in patch:
             cfg["workspace_name"] = patch["workspace_name"] or "NAMANH.OS"
+        if "install_ping" in patch:   # the daily install count switch at the bottom of Settings (install_ping.py)
+            cfg["install_ping"] = bool(patch["install_ping"])
         if cfg.get("setup_step") and patch.get("setup_step") in (2, 3, 4):
             cfg["setup_step"] = patch["setup_step"]
             if isinstance(patch.get("setup_names"), dict):
@@ -10346,6 +10380,9 @@ async def settings_set(section: str = Form(...), data: str = Form("{}")):
         return JSONResponse({"ok": False, "error": localefmt.chu("section không hợp lệ", "invalid section")}, status_code=400)
 
     cfgmod.write_settings(cfg)
+    if section == "general" and "install_ping" in patch:
+        import install_ping
+        install_ping.forget()   # the next activity reads the new switch, not a remembered "off"
     _only_switches = bool(patch) and set(patch) <= ({claude_update.SETTING_KEY, codex_update.SETTING_KEY}
                                                      | set(cli_self_update.SETTING_KEYS.values()))
     if section == "model" and not _only_switches:
@@ -11252,6 +11289,19 @@ def _brain_paths_changed() -> None:
 
 
 brain_ident.set_default_dir(_default_brain_dir)
+
+
+def _scaffold_own_sub_brain(root) -> None:
+    """own_sub_brain.create: seed a new Sub Brain as POST /brains/new seeds a brain, and lift a tombstone left by a brain
+    of the same folder deleted before."""
+    _ensure_brain_scaffold(root)
+    try:
+        git_brain.clear_tombstone(BRAINS_DIR, Path(str(root)).name)
+    except Exception as e:  # noqa: BLE001 - the brain is made either way
+        print(f"[own sub brain] tombstone of {Path(str(root)).name}: {e}", file=sys.stderr)
+
+
+own_sub_brain.set_hooks(scaffold=_scaffold_own_sub_brain, changed=lambda: _brain_paths_changed())
 
 
 def _brain_root(brain: str) -> str:
@@ -12299,6 +12349,9 @@ async def delete_brain(name: str = Form(...), confirm: str = Form("")):
                             status_code=500)
     finally:
         _brain_paths_changed()
+    # An own Sub Brain's record outside the brain goes with it (own_sub_brain.py, 2026-12-20): a brain made later under
+    # this name must not be taken for it.
+    await asyncio.to_thread(own_sub_brain.forget_folder, Path(BRAINS_DIR) / safe)
 
     _eager_brain_sync()   # đẩy lệnh xoá + tombstone lên remote NGAY thay vì chờ chu kỳ 6h
     return {"ok": True, "name": safe, "trashed": bool(dest)}
@@ -17045,23 +17098,36 @@ def _workflow_agent_helpers(brain, tools, mode=None):
             # text above and no path it could not open anyway.
             assets += (f"These paths are inside the main brain ({asset_brain}), read only: open one by its absolute "
                        "path there.\n")
+        english = localefmt.ngon_ngu_tra_loi() != lang_registry.MAC_DINH
+        name, role = ameta.get("name", aslug), ameta.get("role", "")
+        skills = ", ".join(ameta.get("skills", []) or [])
+        intro = (f"You are assistant **{name}**. Role: {role}\n{abody}\n\n"
+                 f"Available skills: {skills or '(none)'}. Use them as needed.\n"
+                 if english else f"Bạn là agent **{name}**.\nVai trò: {role}\n{abody}\n\n"
+                 f"Skills khả dụng: {skills or '(không)'}. Dùng skill khi cần.\n")
+        memory = (f"\n# Your memory (file: {mem_path}):\n{amem or '(empty)'}\n"
+                  if english else f"\n# Bộ nhớ của bạn (file: {mem_path}):\n{amem or '(chưa có ký ức nào)'}\n")
         sysprompt = (
-            f"Bạn là agent **{ameta.get('name', aslug)}**.\nVai trò: {ameta.get('role','')}\n{abody}\n\n"
-            f"Skills khả dụng: {', '.join(ameta.get('skills', []) or []) or '(không)'}. Dùng skill khi cần.\n"
-            + assets
-            + f"\n# Bộ nhớ của bạn (file: {mem_path}):\n{amem or '(chưa có ký ức nào)'}\n"
+            intro + assets + memory
             + (_AGENT_RECALL_NOTE.replace("{slug}", aslug) if (_recall is not None and _recall.indexed) else "")
             + _AGENT_LESSON_RULE.replace("{cap}", str(_BAI_HOC_TRAN))
-            + "\n# Luật chủ dặn: khi CHỦ nói rõ một luật lâu dài cho vai này (\"từ giờ\", \"luôn\", "
+            + ("\nApply explicit long-term owner rules immediately. For each new rule end with a separate "
+               "`JAVIS_RULE: <one sentence preserving the owner's intent>` line. NAMANH stores these permanently "
+               f"in `{agent_rules.OWNER_RULES_HEADER}`. Do not repeat stored rules. Use JAVIS_LESSON for your own observations.\n"
+               + _EN_AGENT_TOOLS if english else
+               "\n# Luật chủ dặn: khi CHỦ nói rõ một luật lâu dài cho vai này (\"từ giờ\", \"luôn\", "
               "\"đừng bao giờ\", vd \"nhắn Zalo thì không dùng markdown\"), làm theo ngay VÀ kết thúc "
               "câu trả lời bằng một dòng riêng `JAVIS_RULE: <luật một câu, giữ nguyên ý chủ>`. NAMANH ghi "
               f"vào mục `{agent_rules.OWNER_RULES_HEADER}` của file bộ nhớ trên, mục này không bao giờ "
               "bị tự xoá. CHỈ dùng cho lời chủ dặn; bài học bạn tự rút ra thì vẫn là JAVIS_LESSON. "
               "Luật đã có trong mục đó thì đừng phát lại.\n"
-            + _AGENT_TOOLKIT_BLOCK
+            + _AGENT_TOOLKIT_BLOCK)
             + (_agent_procedure_block(brain, aslug, surface, agent_key, session_created_at, skill_served) if surface else "")
-            + "\nLàm việc trong vault. Tập trung hoàn thành nhiệm vụ, trả kết quả rõ ràng, ngắn gọn."
+            + localefmt.reply_text("\nLàm việc trong vault. Tập trung hoàn thành nhiệm vụ, trả kết quả rõ ràng, ngắn gọn.",
+                            "\nWork in the vault. Complete the assignment and report clearly and concisely.")
         )
+        if surface != "dm":
+            sysprompt += lang_mod.khoi_ngon_ngu(_background_lang_decision())
         return (ameta.get("name", aslug), sysprompt,
                 (ameta.get("model") or "").strip() or None,
                 (ameta.get("model_provider") or "").strip())
@@ -17128,6 +17194,18 @@ _AGENT_LESSON_RULE = (
 # "bàn giao cho chuyên viên dang_tai" (không có agent nào tên vậy, không gọi tool nào) và hẹn
 # "có kết quả em báo lại ngay". Vai chuyên môn chỉ là CÁCH LÀM, không phải hàng rào công cụ:
 # agent chạy trên cùng hub tool với Javis. Ba luật dưới chốt đúng ba lỗi đó.
+_EN_AGENT_TOOLS = """
+# Tools and responsibilities
+Your role is a specialty. Use available NAMANH tools for authorized tasks, even outside that specialty:
+javis_read_file, javis_write_file, javis_list_dir, javis_use_skill, javis_connections, javis_search_tools,
+javis_run_tool, javis_task and javis_schedule. Check connections before reporting a missing service.
+Only queue work explicitly requested by the owner that cannot finish this turn. Do not queue plans or suggestions.
+Never invent a handoff, another assistant or a reply. Only claim a handoff after checking the tool result.
+Finish now or say what was actually queued and where results go. If neither is possible, say what remains.
+Do not promise a later reply. Only improve NAMANH on request, via javis_improve (save with backup for files,
+source for NAMANH code). Report the change and undo ID. The owner installs updates in Settings.
+"""
+
 _AGENT_TOOLKIT_BLOCK = (
     "\n# Công cụ và giới hạn thật của bạn\n"
     "- Vai trò ở trên là CHUYÊN MÔN CHÍNH, không phải hàng rào. Bạn có TOÀN BỘ bộ công cụ của "
@@ -17209,7 +17287,8 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
              if channel in ("dashboard", "voice", "inbox") and conv_sid else "")
     return (sysprompt + _agent_builder_block(brain) + _agent_identity_block(_name)
             + f"\n\n# Channel: you are talking directly with your owner {where}. "
-            "Answer as in a conversation, in the language the owner is using; no task-style report unless you were "
+            "Answer conversationally in the selected response language. In automatic mode, follow the owner's "
+            "language. Only report on a task if "
             "given a specific job." + phien
             + ("\n" + "\n".join(channel_context.VISUAL_HINTS) if channel == "dashboard" else "")
             + (_DM_REACT_HINT if channel == "dashboard" and conv_sid else ""))
@@ -17221,6 +17300,10 @@ def _agent_identity_block(name) -> str:
     The assistant prompt opens with its name and role but never said where it lives. On Codex an assistant asked
     "who are you" answered that it was ChatGPT (owner report 2026-11-05), and an API engine's own "you run on model
     X" fact pulled the same way. Answering with the engine stays right when the owner asks which MODEL it runs on."""
+    if localefmt.ngon_ngu_tra_loi() != lang_registry.MAC_DINH:
+        return (f"\n# Identity\nYou are {name}, a specialist assistant inside NAMANH.OS. Share the owner's brain, "
+                "connections and tools, but keep your own role, voice and memory. Introduce yourself by name and role. "
+                "Only name the actual engine when asked about the model.\n")
     return (
         "\n# Bạn là ai\n"
         f"- Bạn là {name}, một cộng sự (trợ lý chuyên trách) trong NAMANH.OS, hệ trợ lý AI cá nhân của chủ. NAMANH là "
@@ -17240,8 +17323,9 @@ def _background_agent_prompt(brain, slug) -> str:
         raise FileNotFoundError(slug)
     _mk, _agent_sysprompt, _log, _learn = _workflow_agent_helpers(brain, None)
     return (_agent_sysprompt(slug)[1] + _agent_builder_block(brain)
-            + "\n\n# Kênh: đây là việc nền chủ đã hẹn từ khung chat với bạn, không có ai ngồi cạnh. "
-            "Kết quả bạn viết sẽ được gửi về khung chat đó.")
+            + localefmt.reply_text("\n\n# Kênh: đây là việc nền chủ đã hẹn từ khung chat với bạn, không có ai ngồi cạnh. "
+            "Kết quả bạn viết sẽ được gửi về khung chat đó.",
+            "\n\n# Scheduled background job. Your result goes back to the originating chat."))
 
 
 def _finish_background_agent_run(brain, slug, task, out) -> str:
@@ -17371,6 +17455,12 @@ def _agent_builder_block(brain) -> str:
     a vault path every engine reaches.
     """
     root = _brain_root(brain)
+    if localefmt.ngon_ngu_tra_loi() != lang_registry.MAC_DINH:
+        return ("\n# Building capabilities on request\nLoad javis-builder with javis_use_skill first. Use javis_write_file "
+                f"with absolute paths: agent `{_agents_dir(brain)}/<slug>.md`, workflow `{_workflows_dir(brain)}/<slug>.md`, "
+                f"skill `{_skills_dir(brain)}/<slug>/SKILL.md`, loop `{Path(root) / 'Javis' / 'loops'}/<slug>.md`. "
+                "For an assistant with its own model use javis_team op=create_agent or op=set_agent_model "
+                "(slug, model, model_provider). Find tools via javis_search_tools. Schedule reminders with javis_schedule.\n")
     return (
         "\n# Tạo năng lực mới khi chủ nhờ (mọi engine, kể cả engine API)\n"
         f"- Trước khi tạo, nạp mẫu chuẩn: `javis_use_skill` name=javis-builder, rồi ghi bằng `javis_write_file` "
@@ -19499,6 +19589,7 @@ async def _webhook_run_workflow(brain, slug, prompt, level):
         # turn to tell them apart, 29/11/2026). Same as reminders._run_task for the webhook "task" action.
         _turn = turn_context.make("background")
         _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
+        install_ping.poke("activity")   # a turn begins: real activity for the daily install count
         tok = turn_context.bind(_turn)
         try:
             return await _webhook_run_workflow(brain, slug, prompt, level)
@@ -23239,6 +23330,23 @@ async def avatar_get(name: str):
                                          "X-Content-Type-Options": "nosniff"})
 
 
+def _people_share_team(a: str, b: str) -> bool:
+    """Are accounts `a` and `b` both active people of one team that `a` may enter now (profile_picture.may_see)."""
+    if not _TEAM_API.exists():
+        return False
+    store = _TEAM_API.teams()
+    for got in store.teams_of_person(a):
+        team = got["team"]
+        if _TEAM_API.may_enter(a, team) and any(p["user_id"] == b for p in store.people(team["team_id"])):
+            return True
+    return False
+
+
+# Each signed-in person's own profile picture (2026-12-20, server/profile_picture.py): POST /me/avatar,
+# POST /me/avatar/remove, GET /accounts/{user_id}/avatar.
+profile_picture.register(app, _people_share_team)
+
+
 @app.post("/branding/logo")
 async def branding_logo_set(file: UploadFile = File(...)):
     ext = os.path.splitext(file.filename or "")[1].lower()
@@ -24742,6 +24850,13 @@ async def websocket_endpoint(ws: WebSocket):
         localefmt.bo_ngon_ngu_yeu_cau(lang_token)
 
 
+def _sync_socket_language(payload):
+    """A language change reaches an open socket via ping. Ordinary pings keep the current choice."""
+    language = lang_registry.chuan_hoa(payload.get("ui_lang"))
+    if language:
+        localefmt.dat_ngon_ngu_yeu_cau(language)
+
+
 def _socket_principal(ws) -> "identity.Principal":
     """The account behind a dashboard WebSocket: its sign-in session, or the owner on an install with no sign-in
     (web_security.WebSocketGuard lets only a local connection through there). Anything else is nobody."""
@@ -24857,13 +24972,19 @@ def _member_brain(user_id, brain) -> tuple:
 
 
 def _member_default_brain(user_id) -> str:
-    """The brain a NEW chat of this account opens on: its own default (user_prefs) while it may still open it, else
-    the install's ("brain"). A grant taken back makes the choice fall away quietly; it never opens anything."""
+    """The brain a NEW chat of this account opens on: its own default (user_prefs) while it may still open it, else its
+    own Sub Brain (own_sub_brain.py, 2026-12-18), else the install's ("brain"). A grant taken back makes the choice fall
+    away quietly; it never opens anything."""
     want = str(user_prefs.get(user_id).get("default_brain") or "").strip()
-    if not want:
-        return "brain"
-    root, why = _member_brain(user_id, want)
-    return want if root and not why else "brain"
+    if want:
+        root, why = _member_brain(user_id, want)
+        if root and not why:
+            return want
+    for own in own_sub_brain.find(user_id, brains_dir=BRAINS_DIR):
+        root, why = _member_brain(user_id, own["path"])
+        if root and not why:
+            return own["path"]
+    return "brain"
 
 
 def _member_model_refusal(user_id, settings, prov, model="") -> str:
@@ -24985,6 +25106,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
     identity.stamp_turn(turn, principal, root)
     # D11: the hub asks the provider whether the account may write here by this name, at every write.
     turn["brain_name"] = await asyncio.to_thread(_member_brain_name, root)
+    install_ping.poke("activity")   # a turn begins: real activity for the daily install count
     token = turn_context.bind(turn)
     answer, shown, errors, actual_model, stream = "", "", [], "", None
 
@@ -24994,7 +25116,10 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
 
     try:
         lc = cfgmod.read_settings().get("locale") or {}
-        lang = lang_mod.resolve(turn_text=_lang_turn_text(text), ui_lang=lc.get("ui_lang") or "")
+        prefs = await asyncio.to_thread(user_prefs.get, uid)
+        member_ui = (prefs.get("ui_lang") or await asyncio.to_thread(accounts.default_language, uid)
+                     or localefmt.ngon_ngu_giao_dien())
+        lang = lang_mod.resolve(turn_text=_lang_turn_text(text), reply_pref=member_ui, ui_lang=member_ui)
         writable = bool(turn["brain_name"]) and await asyncio.to_thread(access.brain_writable, uid, turn["brain_name"])
         sysprompt = member_chat.HEAD + member_chat.write_note(writable) + await asyncio.to_thread(
             build_system_prompt, root, lang=lang, session_id=conv_sid, personal=False)
@@ -25167,7 +25292,8 @@ async def ui_plugin_menu(request: Request):
 
 def _member_brains_sync(user_id) -> dict:
     """The brains an account may open, in the shape of GET /brains (E2). Each one carries `writable` (it may also write
-    there, access.brain_writable). The `dir` field is left out; `path` stays, as it is the brain's id in the picker."""
+    there, access.brain_writable) and `own` (its own Sub Brain, own_sub_brain.py, listed first). The `dir` field is left
+    out; `path` stays, as it is the brain's id in the picker."""
     data = _list_brains_sync()
     out = []
     for b in data.get("brains") or []:
@@ -25176,7 +25302,10 @@ def _member_brains_sync(user_id) -> dict:
         if why or not root:
             continue
         name = _member_brain_name(root)
-        out.append({**b, "writable": bool(name and access.brain_writable(user_id, name))})
+        own = bool(name) and own_sub_brain.is_own(user_id, name, BRAINS_DIR)
+        out.append({**b, "writable": bool(name and access.brain_writable(user_id, name)), "own": own})
+    # Its own Sub Brain first (2026-12-18): that is where a new chat of the account opens.
+    out.sort(key=lambda b: not b["own"])
     return {"brains": out}
 
 
@@ -25202,6 +25331,7 @@ async def me_prefs(request: Request):
     # `name`: the account's shown name, for the head of its own Account page (D6 screen, 2026-12-17).
     # `ui_langs` (2026-12-17): the dashboard languages the account may pick, the same list as the owner's pickers.
     return {"owner": False, "prefs": await asyncio.to_thread(user_prefs.get, who.user_id),
+            "default_language": await asyncio.to_thread(accounts.default_language, who.user_id),
             "name": str((rec or {}).get("name") or who.user_id), "ui_langs": _ui_lang_choices()}
 
 
@@ -25659,6 +25789,7 @@ async def _member_chat_socket(ws, principal) -> None:
                 if action in member_chat.QUIET_ACTIONS:
                     continue
                 if action == "ping":
+                    _sync_socket_language(payload)
                     await reply({"type": "pong"})
                     continue
                 if action == "stop":
@@ -25916,8 +26047,8 @@ async def _chat_socket(ws):
             _lc = _cfg_all.get("locale") or {}
             _lang_qd = lang_mod.resolve(
                 turn_text=_lang_turn_text(user_message),   # the person's own words, not Javis's blocks (2026-11-15)
-                # No `reply_pref` since 2026-11-15: the language setting is the interface's only (owner).
-                ui_lang=_lc.get("ui_lang") or "",
+                reply_pref=localefmt.output_language(_lc),
+                ui_lang=localefmt.ngon_ngu_giao_dien(),
             )
             try:
                 _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "lang.resolved",
@@ -26006,12 +26137,13 @@ async def _chat_socket(ws):
                     if _persona and _persona[0] == "agent":
                         # T2/T3: cùng cách ghép với _agent_turn_system_prompt (prompt trợ lý, khối phiên, khối phản
                         # hồi, bài học phạm vi chat riêng + chung).
-                        _legacy_prompts[_key] = (
+                        agent_prompt = (
                             _agent_chat_prompt(brain, _persona[1], conv_sid=conv_sid, skill_served=skill_served)
                             + _agent_project_block(_persona[1], conv_sid)
                             + _session_block(conv_sid)
                             + _dm_feedback_prompt(brain, _persona[1], conv_sid)
                             + _dm_lessons_prompt(brain, _persona[1], conv_sid))
+                        _legacy_prompts[_key] = agent_prompt + lang_mod.khoi_ngon_ngu(_lang_qd)
                     else:
                         _legacy_prompts[_key] = build_system_prompt(
                             brain, lang=_lang_qd, project_id=_row0.get("project_id") or "",
@@ -28312,9 +28444,9 @@ async def _chat_socket(ws):
                     # being idle, so the message lands on a warm one (warm_pool.prewarm; bounded by the same budget).
                     warm_pool.POOL.prewarm(str(payload.get("session_id") or ""))
                     continue
+                # The dashboard reconnects if no pong arrives after an idle period (see _checkSocket).
                 if action == "ping":
-                    # Trang hỏi "còn sống không" sau một quãng im (0.85.11): socket chết mà không đóng thì
-                    # không có pong, trang bỏ socket đó và nối lại. Xem _checkSocket trong app.js.
+                    _sync_socket_language(payload)
                     await send_client({"type": "pong"})
                     continue
                 if action == "ui_result":
@@ -31474,8 +31606,9 @@ def _loi_het_luot_cua_buoc(out: str, loi: str, provider: str, agent_name: str) -
             continue
         ten = str(agent_name or "").strip()
         if ten:
-            noi += (f" Bước này chạy bằng trợ lý \"{ten}\", nên muốn chạy tiếp ngay thì trỏ "
-                    "riêng trợ lý đó sang model khác ở trang Models.")
+            noi += localefmt.chu(
+                f' Bước này chạy bằng trợ lý "{ten}", nên muốn chạy tiếp ngay thì trỏ riêng trợ lý đó sang model khác ở trang Models.',
+                f' To resume this step now, switch assistant "{ten}" to another model on the Models page.')
         return noi
     return ""
 
@@ -32633,6 +32766,7 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
     _trace_token = context_runtime.bind_trace(runtime_trace)
     if brain and "brain" not in _luot:
         _luot["brain"] = str(brain)   # E4a: usage lines of a channel or chatbot turn name its brain
+    install_ping.poke("activity")   # a turn begins: real activity for the daily install count
     _luot_token = turn_context.bind(_luot)
     try:
         _hop_acted = [False]
@@ -33577,10 +33711,8 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
     _lc_kenh = cfgmod.read_settings().get("locale") or {}
     _lang_qd = lang_mod.resolve(
         turn_text=_lang_turn_text(text),   # the person's own words, not Javis's blocks (2026-11-15)
-        # No Settings pin and no bot pin since 2026-11-15 (owner): a customer bot follows its customer, and anyone
-        # who wants a fixed language says so (in the chat, the profile or the bot's Agent file).
-        # Only a voice call names a language here (the caller's speech). Zalo owner chats used to default to
-        # Vietnamese ("a Vietnamese platform"); since 2026-11-15 they follow whoever writes, like every channel.
+        # Customer bots and live calls follow their speakers independently.
+        reply_pref="" if bot or _ngon_ngu_cuoc_goi(meta) else localefmt.output_language(_lc_kenh),
         channel_default=_ngon_ngu_cuoc_goi(meta),
         ui_lang=("" if bot else (_lc_kenh.get("ui_lang") or "")),
     )
@@ -33749,6 +33881,8 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
     if not sysprompt:
         sysprompt = build_system_prompt(brain, lang=_lang_qd, project_id=_pid,
                                         session_id=conv_sid or "") + _project_learned_block(_pid)
+    if not bot and (agent or (_p8 and _p8.action == "use")):
+        sysprompt += lang_mod.khoi_ngon_ngu(_lang_qd)
     if not _bot_full:
         # Khối kênh dạy cách tự gửi file qua Telegram của CHỦ và cách báo kết quả việc nền về chủ:
         # với bot thì người nhắn là người khác, nên bỏ.
@@ -39100,6 +39234,7 @@ def _team_engine_for(team, agent_key, role):
             "team_id": req.get("team_id"), "task_id": req.get("task_id"), "step_id": req.get("step_id"),
             "turn_id": req.get("turn_id"), "attempt": req.get("attempt"), "job_revision": req.get("job_revision"),
             "role": role, "purpose": req.get("purpose") or role, "execution_id": uuid.uuid4().hex})
+        install_ping.poke("activity")   # a turn begins: real activity for the daily install count
         token = turn_context.bind(ambient)
         try:
             return await execute(req)
@@ -40782,6 +40917,7 @@ def _pulse_engine_for(key, ctx, purpose):
         _turn = turn_context.make("pulse", chat_id=f"{WEB_CHAT_PREFIX}{sid}" if sid else "", session_id=sid or "",
                                   job=f"pulse:{req.get('turn_id') or ''}")
         _turn["brain"] = str(_pulse_brain_of(key) or "")   # E4a: usage lines of a pulse turn name its brain
+        install_ping.poke("activity")   # a turn begins: real activity for the daily install count
         tok = turn_context.bind(_turn)
         try:
             return await execute(body)
@@ -42502,6 +42638,71 @@ browser_routes.register(app, browser_routes.BrowserDeps(
     has_session=lambda r: cfgmod.valid_session(r.cookies.get(cfgmod.session_cookie_name(), "")),
     brain_root=_brain_root, kept_files=_kept_files, state_dir=lambda: cfgmod.STATE_DIR,
     javis_port=lambda: int(os.getenv("JAVIS_PORT", "7777") or 7777)))
+
+
+# ── Own Sub Brains of accounts (D11, 2026-12-18, own_sub_brain.py) ─────────────────────────────────────────────────
+# Owner routes for the plugin that manages people and for the owner's own tools. Kept near the end of the file, before
+# /batch which stays last, so the order of every route registered before stays as it was.
+
+def _own_sub_brain_error(code) -> tuple:
+    """(HTTP status, sentence for the screen) for an own_sub_brain.OwnSubBrainError code."""
+    if code == "unknown_account":
+        return 404, localefmt.chu("Không có tài khoản này.", "There is no such account.")
+    if code == "missing":
+        return 404, localefmt.chu("Không có bộ não chính này.", "That main brain does not exist.")
+    if code == "nested":
+        return 400, localefmt.chu("Brain này là bộ não con, không chứa được bộ não con khác.",
+                                  "That brain is a sub brain, so it cannot hold another sub brain.")
+    if code == "no_name":
+        return 400, localefmt.chu("Không đặt được tên thư mục cho bộ não con này.",
+                                  "No folder name could be made for this sub brain.")
+    if code == "private":
+        return 400, localefmt.chu("Brain này vẫn là bộ não riêng của một người khác. Chủ máy trao lại nó trước đã.",
+                                  "That brain is still someone else's private sub brain. The owner must hand it out "
+                                  "first.")
+    return 400, localefmt.chu("Bộ não chính không hợp lệ", "Invalid main brain")
+
+
+@app.post("/accounts/{user_id}/sub-brain")
+async def account_sub_brain_new(user_id: str, parent: str = Form(""), name: str = Form("")):
+    """Make the own Sub Brain of an account under the main brain `parent` (own_sub_brain.py, 2026-12-18), or hand back
+    the one it already has there (`created` false). The folder is named after the account unless `name` is given."""
+    try:
+        made = await asyncio.to_thread(own_sub_brain.create, user_id, parent if isinstance(parent, str) else "",
+                                       name if isinstance(name, str) else "", BRAINS_DIR)
+    except own_sub_brain.OwnSubBrainError as e:
+        status, words = _own_sub_brain_error(e.code)
+        return JSONResponse({"ok": False, "code": e.code, "error": words}, status_code=status)
+    except OSError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+    return {"ok": True, **made}
+
+
+@app.get("/accounts/{user_id}/sub-brains")
+async def account_sub_brains(user_id: str):
+    """The own Sub Brains of an account (own_sub_brain.find), locked accounts included, and in `closed` the folders
+    still private under that id that it no longer owns (own_sub_brain.closed: a removed account's, 2026-12-20)."""
+    def go():
+        return {"ok": True, "sub_brains": own_sub_brain.find(user_id, None, BRAINS_DIR),
+                "closed": own_sub_brain.closed(user_id, BRAINS_DIR)}
+    return await asyncio.to_thread(go)
+
+
+@app.post("/accounts/{user_id}/sub-brain/release")
+async def account_sub_brain_release(user_id: str, brain: str = Form("")):
+    """Hand out one Sub Brain kept under an account id (`brain`, its folder): one it owns, or a closed one it no longer
+    owns (a removed account's, own_sub_brain.closed). The folder stays, as an ordinary Sub Brain of the owner that a
+    permission provider may grant (own_sub_brain.release, 2026-12-20)."""
+    def go():
+        for item in own_sub_brain.find(user_id, None, BRAINS_DIR) + own_sub_brain.closed(user_id, BRAINS_DIR):
+            if item["folder"] == str(brain or ""):
+                return own_sub_brain.release(item["path"])
+        return False
+    if not await asyncio.to_thread(go):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Tài khoản này không có bộ não con đó.",
+                                                                 "This account has no such sub brain.")},
+                            status_code=404)
+    return {"ok": True, "folder": str(brain)}
 
 
 # Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one

@@ -5,7 +5,8 @@ module holds every OTHER account, in `.accounts.json` next to the settings. An i
 the owner, and nothing in it behaves differently.
 
 What NAMANH itself knows about an account is small on purpose: an id (also the sign-in name), a display name, a
-password hash, and whether it is active or locked. What the account may do is not here: a route asks `access.py`,
+password hash, whether it is active or locked, and the name of its own profile picture in the avatar store
+(`avatar`, 2026-12-20, set through profile_picture.py). What the account may do is not here: a route asks `access.py`,
 which asks the permission provider a plugin installed. With no provider every such account is refused everything.
 
 Rules this module holds:
@@ -17,8 +18,8 @@ Rules this module holds:
   on the machine in as the owner would hand them every account's data.
 - Locking or removing an account ends its sessions at once and its API tokens stop being accepted
   (`config.session_user`, `config.verify_api_token` ask `usable`), and its running chat turns are stopped
-  (`on_closed`). A lock keeps its data. A removal detaches or deletes everything keyed by its id
-  (`_forget_everywhere`), because the id can be taken again.
+  (`on_closed`). A lock keeps its data, its own Sub Brain included. A removal detaches or deletes everything keyed by
+  its id (`_forget_everywhere`), because the id can be taken again; its own Sub Brain stays, private to the owner.
 - The file is private to the server user and holds no secret that can be read back, only password hashes. It is
   still a credential file: `secret_guard` keeps engines away from it, and git and the Docker image leave it out.
 - A file that is there but cannot be read is not "no accounts". Nobody in it can sign in, sign-in stays required,
@@ -53,7 +54,7 @@ _CLOSED_LISTENERS: list = []
 
 class AccountError(ValueError):
     """`code` says what was refused; the caller words it for the screen. One of: bad_id, taken, unknown,
-    owner_has_no_password, weak_password, bad_status, unreadable (the store file is there but cannot be read, so
+    owner_has_no_password, weak_password, bad_status, bad_avatar, unreadable (the store file is there but cannot be read, so
     nothing is written over it)."""
 
     def __init__(self, code: str):
@@ -123,9 +124,18 @@ def _load() -> tuple:
             "password_hash": str(rec.get("password_hash") or ""),
             "salt": str(rec.get("salt") or ""),
             "created": float(rec.get("created") or 0),
+            "default_language": "en" if rec.get("default_language") == "en" else "",
             "password_changed": float(rec.get("password_changed") or 0),
+            # Only a name of the form the avatar store gives (profile_picture.py); anything else in the file reads as
+            # no picture, and the file is checked again before it is served.
+            "avatar": _avatar_name(rec.get("avatar")),
         }
     return out, True
+
+
+def _avatar_name(value) -> str:
+    import avatar_upload
+    return value if isinstance(value, str) and avatar_upload.well_formed(value) else ""
 
 
 _STORE = kept.Value(lambda: _load(), key=lambda: str(path()), name=".accounts.json")
@@ -168,7 +178,7 @@ def _write(records: dict) -> None:
 
 def _public(rec: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "status": rec["status"], "created": rec["created"],
-            "has_password": bool(rec["password_hash"])}
+            "has_password": bool(rec["password_hash"]), "avatar": rec.get("avatar") or ""}
 
 
 def listed() -> list:
@@ -181,8 +191,18 @@ def get(user_id):
     return _public(rec) if rec else None
 
 
+def default_language(user_id):
+    """Unmarked accounts keep their existing browser fallback on upgrade."""
+    return _all().get(identity.clean_user_id(user_id), {}).get("default_language", "")
+
+
 def count() -> int:
     return len(_all())
+
+
+def readable() -> bool:
+    """False when the store file is there but cannot be read (nothing about its accounts is known then)."""
+    return _readable()
 
 
 def exist() -> bool:
@@ -224,13 +244,17 @@ def create(user_id, name="", password="") -> dict:
         if clean in records or clean == _owner_name():
             raise AccountError("taken")
         rec = {"id": clean, "name": str(name or "").strip()[:_NAME_MAX] or clean, "status": ACTIVE,
-               "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0}
+               "password_hash": "", "salt": "", "created": time.time(), "password_changed": 0.0,
+               "default_language": "en", "avatar": ""}
         if str(password or ""):
             rec["password_hash"], rec["salt"] = cfgmod.hash_password(_checked_password(password))
             rec["password_changed"] = rec["created"]
         records[clean] = rec
         _write(records)
     # Leftovers of an account of the same name removed before 0.756 (or by hand): the new one starts with nothing.
+    # Outside the lock, after the record is written. This also closes any own Sub Brain key still naming this id
+    # (own_sub_brain.release_account, a step of _forget_everywhere), say one a restored backup brought back: it stays
+    # private to the owner and the new account never owns it.
     _forget_everywhere(clean)
     return _public(rec)
 
@@ -250,6 +274,17 @@ def _change(user_id, edit) -> dict:
 
 def rename(user_id, name) -> dict:
     return _change(user_id, lambda rec: rec.update(name=str(name or "").strip()[:_NAME_MAX] or rec["id"]))
+
+
+def set_avatar(user_id, name) -> dict:
+    """Set the account's own profile picture to `name`, a picture already in the people folder of the avatar store
+    (avatar_upload.person_save), or clear it with "" / None. A name that folder does not hold is refused
+    (AccountError "bad_avatar")."""
+    import avatar_upload
+    name = str(name or "")
+    if name and not avatar_upload.person_ok(name):
+        raise AccountError("bad_avatar")
+    return _change(user_id, lambda rec: rec.update(avatar=name))
 
 
 def set_password(user_id, password) -> dict:
@@ -295,8 +330,10 @@ def _forget_everywhere(clean) -> None:
     """Everything else keyed by a removed account's id (2026-12-17). Ids are sign-in names and can be reused, so
     without this a new account with the same name would inherit the old one's teams, chats, jobs, links, bell, uploads
     and the record of its engine grants. Its team rows turn "removed"; its chats, jobs and links move to a
-    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted. Each step
-    stands alone: one store that fails never stops the others."""
+    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted; its own
+    Sub Brains are closed: they stay, private to the owner, until the owner hands them out
+    (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store
+    that fails never stops the others."""
     gone = REMOVED_PREFIX + secrets.token_hex(6)
     state = cfgmod.STATE_DIR
 
@@ -339,7 +376,13 @@ def _forget_everywhere(clean) -> None:
         import engine_grants
         engine_grants.forget(clean)
 
-    for step in (team_rows, chats, jobs, links, bell, uploads, grants):
+    def sub_brains():
+        # Its own Sub Brains stay on disk, private to the owner until the owner hands them out (2026-12-20,
+        # own_sub_brain.py).
+        import own_sub_brain
+        own_sub_brain.release_account(clean)
+
+    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains):
         try:
             step()
         except Exception as e:  # noqa: BLE001 - the account is gone either way
@@ -354,6 +397,7 @@ def remove(user_id) -> bool:
         clean = identity.clean_user_id(user_id)
         if clean not in records:
             return False
+        picture = records[clean].get("avatar") or ""
         del records[clean]
         _write(records)
     cfgmod.drop_user_sessions(clean)
@@ -369,6 +413,12 @@ def remove(user_id) -> bool:
         print(f"[accounts] channel links of {clean}: {type(e).__name__}: {e}", file=sys.stderr)
     _closed(clean)
     _forget_everywhere(clean)
+    if picture:
+        try:
+            import profile_picture
+            profile_picture.drop_if_unused(picture)   # its own profile picture, unless someone else uses the same one
+        except Exception as e:  # noqa: BLE001
+            print(f"[accounts] picture of {clean}: {type(e).__name__}: {e}", file=sys.stderr)
     return True
 
 
