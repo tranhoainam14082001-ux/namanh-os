@@ -201,18 +201,19 @@
   function open(withChat) {
     if (overlay) { close(); return; }
     overlay = mk("div", "position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#070b16");
-    var bar = mk("div", "flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;color:#e6edf7;font:600 14px system-ui,sans-serif;background:linear-gradient(100deg,#0369a1,#2563eb 55%,#4f8cff)");
+    var bar = mk("div", "flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;color:#e6edf7;font:600 14px system-ui,sans-serif;background:linear-gradient(100deg,#0369a1,#2563eb 55%,#4f8cff)");
     var back = mk("button", BTN, "\u2190 Quay lại");
     back.type = "button"; back.onclick = close;
     var ttl = mk("span", "", "Kế toán NAMANH");
     var bot = mk("button", "margin-left:auto;" + BTN, "Hỏi Kế Toán AI");
     bot.type = "button";
     bar.appendChild(back); bar.appendChild(ttl); bar.appendChild(bot);
-    var body = mk("div", "flex:1;min-height:0;display:flex");
+    var body = mk("div", "flex:1;min-height:0;display:flex;position:relative");
     var fr = mk("iframe", "flex:1;min-width:0;border:0;background:#070b16");
-    fr.src = "/static/namanh-ketoan.html";
+    fr.src = "/static/namanh-ketoan.html?v=2";
     fr.title = "NAMANH Accounting";
-    var side = mk("div", "flex:none;width:400px;max-width:45vw;display:none;flex-direction:column;border-left:1px solid #1e2b47;background:#070b16");
+    var phone = window.innerWidth < 760;
+    var side = mk("div", phone ? "position:absolute;inset:0;z-index:2;display:none;flex-direction:column;background:#070b16" : "flex:none;width:400px;max-width:45vw;display:none;flex-direction:column;border-left:1px solid #1e2b47;background:#070b16");
     body.appendChild(fr); body.appendChild(side);
     overlay.appendChild(bar); overlay.appendChild(body);
     document.body.appendChild(overlay);
