@@ -114,6 +114,18 @@ def main():
         )
     add_line('.gitignore', '\nserver/namanh_license.json\n', marker='server/namanh_license.json')
 
+    # 3e. Ke toan NAMANH (menu trai, duoi Nhiem vu) + tro ly Ke Toan AI: cong cu tinh, script mo khung phu, skill ke toan
+    shutil.copy2(NM / 'ketoan' / 'index.html', ROOT / 'dashboard' / 'namanh-ketoan.html')
+    shutil.copy2(NM / 'namanh_ketoan_ui.js', ROOT / 'dashboard' / 'namanh-ketoan-ui.js')
+    (ROOT / '.claude' / 'skills' / 'ke-toan-viet-nam').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(NM / 'ketoan' / 'SKILL.md', ROOT / '.claude' / 'skills' / 'ke-toan-viet-nam' / 'SKILL.md')
+    html_txt = idx_html.read_text(encoding='utf-8')
+    if 'namanh-ketoan-ui.js' not in html_txt:
+        idx_html.write_text(
+            html_txt.replace('</body>', '  <script src="/static/namanh-ketoan-ui.js?v=1"></script>\n</body>', 1),
+            encoding='utf-8',
+        )
+
     # 4. Trinh cai: gan .git cho ban tai ZIP, roi bat tu cap nhat moi dem
     add_line(
         'install.ps1',

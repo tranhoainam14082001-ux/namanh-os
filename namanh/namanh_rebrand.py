@@ -562,6 +562,36 @@ if HO_TRO_MARK not in _con_old:
     _con.write_bytes((_new_con.replace('\n', '\r\n') if _con_crlf else _new_con).encode('utf-8'))
     changed.append('dashboard/console.js')
 
+# ---------------------------------------------------------------- 2c. KE TOAN NAMANH + TRO LY KE TOAN AI (menu trai)
+# Hai muc nam NGAY DUOI "Nhiem vu" (khong nam trong Nhiem vu): "Ke toan NAMANH" mo cong cu ke toan (khung phu, namanh_ketoan_ui.js),
+# "Ke Toan AI" mo cuoc tro chuyen voi tro ly ke toan. Giong muc ho tro: co `launch` nen khong doi trang.
+KT_MARK = 'NAMANH.OS: ke toan'
+_con_old = _con.read_bytes().decode('utf-8').replace('\r\n', '\n')
+_con_crlf = '\r\n' in _con.read_bytes().decode('utf-8')
+if KT_MARK not in _con_old:
+    _b1 = '  const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));\n'
+    _b2 = 'ids: ["tasks", "workspace", "teams", "conversations"] },'
+    if _con_old.count(_b1) != 1 or _con_old.count(_b2) != 1:
+        print('LOI: dashboard/console.js khong con dung cho doan menu ke toan (ma Javis goc da doi?) - kiem tra lai namanh_rebrand.py', file=sys.stderr)
+        sys.exit(2)
+    _kt_items = (
+        '  // ' + KT_MARK + ': hai muc ngay duoi Nhiem vu. Khong phai trang: `launch` goi namanh-ketoan-ui.js.\n'
+        '  RAIL_BY_ID.nm_ketoan = {\n'
+        '    id: "nm_ketoan", icon: ic("file-spreadsheet"),\n'
+        '    get label() { const k = "rail.nm_ketoan"; const s = t(k); return s && s !== k ? s : "Kế toán NAMANH"; },\n'
+        '    launch() { if (window.NamanhKetoan) window.NamanhKetoan.open(); },\n'
+        '  };\n'
+        '  RAIL_BY_ID.nm_ketoan_bot = {\n'
+        '    id: "nm_ketoan_bot", icon: ic("bot"),\n'
+        '    get label() { const k = "rail.nm_ketoan_bot"; const s = t(k); return s && s !== k ? s : "Kế Toán AI"; },\n'
+        '    launch() { if (window.NamanhKetoan) window.NamanhKetoan.openBot(); },\n'
+        '  };\n'
+    )
+    _new_con = _con_old.replace(_b1, _b1 + _kt_items, 1).replace(
+        _b2, 'ids: ["tasks", "nm_ketoan", "nm_ketoan_bot", "workspace", "teams", "conversations"] },', 1)
+    _con.write_bytes((_new_con.replace('\n', '\r\n') if _con_crlf else _new_con).encode('utf-8'))
+    if 'dashboard/console.js' not in changed: changed.append('dashboard/console.js')
+
 # ---------------------------------------------------------------- 3. LOGO
 def draw_logo(size, maskable=False):
     """Logo NA: chu NA mau bac gradient tren nen xanh duong gradient, vien bac mong, anh sang phia tren."""
