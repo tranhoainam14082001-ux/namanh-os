@@ -71,12 +71,72 @@
     var head = mk("div", "flex:none;padding:10px 14px;font:700 14px system-ui,sans-serif;color:#e6edf7;border-bottom:1px solid #1e2b47;background:#0b1224", "Kế Toán AI");
     var list = mk("div", "flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px");
     var note = mk("div", "flex:none;padding:0 14px 6px;font:12px system-ui,sans-serif;color:#8da2c0", "");
-    var row = mk("div", "flex:none;display:flex;gap:8px;padding:10px;border-top:1px solid #1e2b47;background:#0b1224");
-    var ta = mk("textarea", "flex:1;resize:none;height:44px;border-radius:10px;border:1px solid #1e2b47;background:#0f172a;color:#e6edf7;padding:8px 10px;font:14px system-ui,sans-serif;outline:none");
-    ta.placeholder = "Hỏi về định khoản, thuế, số liệu... (Enter để gửi)";
-    var send = mk("button", "border:0;border-radius:10px;padding:0 16px;cursor:pointer;font:700 13px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#0284c7,#2563eb)", "Gửi");
-    row.appendChild(ta); row.appendChild(send);
-    host.appendChild(head); host.appendChild(list); host.appendChild(note); host.appendChild(row);
+    var chips = mk("div", "flex:none;display:none;flex-wrap:wrap;gap:6px;padding:8px 10px 0;background:#0b1224");
+    var row = mk("div", "flex:none;display:flex;align-items:flex-end;gap:6px;padding:10px;background:#0b1224");
+    var IB = "flex:none;width:38px;height:38px;border:1px solid #1e2b47;border-radius:10px;cursor:pointer;font:600 17px system-ui,sans-serif;color:#e6edf7;background:#0f172a";
+    var plus = mk("button", IB, "+"); plus.type = "button"; plus.title = "Đính kèm ảnh, tài liệu";
+    var mic = mk("button", IB, "\uD83C\uDFA4"); mic.type = "button"; mic.title = "Nói để nhập chữ";
+    var fi = mk("input"); fi.type = "file"; fi.multiple = true; fi.style.display = "none";
+    var ta = mk("textarea", "flex:1;min-width:0;resize:none;height:38px;max-height:140px;border-radius:10px;border:1px solid #1e2b47;background:#0f172a;color:#e6edf7;padding:8px 10px;font:14px system-ui,sans-serif;outline:none");
+    ta.placeholder = "Hỏi về định khoản, thuế, số liệu... (dán ảnh được)";
+    var send = mk("button", "flex:none;height:38px;border:0;border-radius:10px;padding:0 14px;cursor:pointer;font:700 13px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#0284c7,#2563eb)", "Gửi");
+    row.appendChild(plus); row.appendChild(mic); row.appendChild(ta); row.appendChild(send); row.appendChild(fi);
+    host.appendChild(head); host.appendChild(list); host.appendChild(note); host.appendChild(chips); host.appendChild(row);
+
+    var atts = [];
+    function paintChips() {
+      chips.innerHTML = "";
+      chips.style.display = atts.length ? "flex" : "none";
+      atts.forEach(function (a, i) {
+        var c = mk("span", "display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 8px;border-radius:999px;font:12px system-ui,sans-serif;color:#e6edf7;background:#16213a;border:1px solid " + (a.err ? "#ef4444" : "#1e2b47"));
+        if (a.kind === "image" && a.thumb) { var im = mk("img", "width:22px;height:22px;object-fit:cover;border-radius:5px"); im.src = a.thumb; c.appendChild(im); }
+        c.appendChild(mk("span", "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px", a.name + (a.busy ? " ..." : a.err ? " (lỗi)" : "")));
+        var x = mk("button", "border:0;background:none;color:#8da2c0;cursor:pointer;font-size:14px", "\u00D7"); x.type = "button";
+        x.onclick = function () { atts.splice(i, 1); paintChips(); };
+        c.appendChild(x); chips.appendChild(c);
+      });
+    }
+    function addFiles(files) {
+      Array.prototype.slice.call(files || []).slice(0, 10).forEach(function (f) {
+        if (f.size > 25 * 1024 * 1024) { note.textContent = f.name + " quá 25 MB."; return; }
+        var a = { name: f.name || "anh.png", kind: /^image\//.test(f.type) ? "image" : "file", busy: true, path: "", err: "", thumb: "" };
+        if (a.kind === "image" && window.URL) a.thumb = URL.createObjectURL(f);
+        atts.push(a); paintChips();
+        var fd = new FormData(); fd.append("file", f, a.name);
+        fetch("/upload", { method: "POST", body: fd, credentials: "same-origin" })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!j.ok || !j.staged) throw new Error(j.error || "upload"); a.path = j.staged; }); })
+          .catch(function (e) { a.err = String(e && e.message || e); })
+          .then(function () { a.busy = false; paintChips(); });
+      });
+    }
+    plus.onclick = function () { fi.click(); };
+    fi.onchange = function () { addFiles(fi.files); fi.value = ""; };
+    ta.addEventListener("paste", function (e) {
+      var fs = e.clipboardData && e.clipboardData.files;
+      if (fs && fs.length) { e.preventDefault(); addFiles(fs); }
+    });
+    host.addEventListener("dragover", function (e) { e.preventDefault(); });
+    host.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+
+    var dict = null;
+    mic.onclick = function () {
+      var Dc = window.JavisDictate;
+      if (!Dc) { note.textContent = "Trình duyệt này chưa hỗ trợ nhập bằng giọng nói."; return; }
+      if (dict) { try { dict.stop(); } catch (e) {} return; }
+      var base = ta.value, heard = "";
+      dict = Dc.create({
+        onText: function (text, final) { heard = String(text || ""); if (!final) ta.value = Dc.joinText(base, heard); },
+        onState: function (state) {
+          mic.style.background = state !== "idle" ? "#dc2626" : "#0f172a";
+          if (state !== "idle") return;
+          dict = null;
+          if (heard) ta.value = Dc.joinText(base, heard);
+          try { ta.focus(); } catch (e) {}
+        },
+        onError: function (code) { note.textContent = code === "denied" ? "Chưa cấp quyền micro." : "Không nhập được bằng giọng nói."; }
+      });
+      dict.start();
+    };
 
     function bubble(who, text) {
       var me = who === "me";
@@ -112,10 +172,20 @@
     }
     function submit() {
       var text = ta.value.trim();
-      if (!text || st.busy || !st.ready || !st.sid) return;
-      ta.value = "";
-      bubble("me", text); st.cur = null; setBusy(true); note.textContent = "Kế Toán AI đang xử lý...";
-      st.ws.send(JSON.stringify({ message: text, brain: "brain", session_id: st.sid, voice: false, origin_chat: "", voice_input: false, wf_run: false }));
+      if (st.busy || !st.ready || !st.sid) return;
+      if (atts.some(function (a) { return a.busy; })) { note.textContent = "Đang tải tệp lên, chờ một chút."; return; }
+      var ok = atts.filter(function (a) { return a.path && !a.err; });
+      if (!text && !ok.length) return;
+      var out = text;
+      if (ok.length) {
+        var lines = ok.map(function (a) { return "- " + a.path; }).join("\n");
+        out = "[File đính kèm để ĐỌC (đường dẫn):\n" + lines + "\nMặc định: chỉ đọc file rồi trả lời, KHÔNG tự lưu đi đâu.]\n\n" +
+          (text || "Hãy đọc (các) file trên và phản hồi, tóm tắt nội dung chính.");
+      }
+      var shown = (ok.length ? "\uD83D\uDCCE " + ok.map(function (a) { return a.name; }).join(", ") + (text ? "\n" : "") : "") + text;
+      ta.value = ""; atts = []; paintChips();
+      bubble("me", shown); st.cur = null; setBusy(true); note.textContent = "Kế Toán AI đang xử lý...";
+      st.ws.send(JSON.stringify({ message: out, brain: "brain", session_id: st.sid, voice: false, origin_chat: "", voice_input: false, wf_run: false }));
     }
     send.onclick = submit;
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
