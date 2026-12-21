@@ -1,0 +1,47 @@
+diff --git a/server/skill_router.py b/server/skill_router.py
+index 7135c1e..046c1f6 100644
+--- a/server/skill_router.py
++++ b/server/skill_router.py
+@@ -329,9 +329,22 @@ def _frontmatter_header(raw: bytes) -> tuple[dict, str]:
+     ).hexdigest()
+ 
+ 
++_META_CACHE: dict = {}   # (path, lang) -> (mtime_ns, size, meta). Mỗi lượt chat quét lại 170 skill, không đọc lại file đổi.
++
++
+ def _meta_of(smd: Path, lang: str = "") -> dict:
+     """Bóc {name, description, group} từ 1 file SKILL.md (description rỗng → lấy dòng đầu body).
+-    lang: chọn bản `description_<lang>` / `name_<lang>` nếu skill có, rơi về bản gốc nếu không."""
++    lang: chọn bản `description_<lang>` / `name_<lang>` nếu skill có, rơi về bản gốc nếu không.
++    Kết quả nhớ theo (mtime, size): file không đổi thì không đọc lại, vì lượt chat gọi hàm này
++    cho từng skill và làm chậm vòng sự kiện."""
++    try:
++        st = smd.stat()
++        khoa = (str(smd), lang)
++        da_nho = _META_CACHE.get(khoa)
++        if da_nho and da_nho[0] == st.st_mtime_ns and da_nho[1] == st.st_size:
++            return dict(da_nho[2])
++    except OSError:
++        return {"name": smd.parent.name, "description": "", "group": "Chung"}
+     try:
+         text = smd.read_text(encoding="utf-8", errors="replace")
+     except OSError:
+@@ -340,9 +353,15 @@ def _meta_of(smd: Path, lang: str = "") -> dict:
+     body = (body or "").strip()
+     desc = theo_ngon_ngu(meta, "description", lang) or (
+         body.split("\n")[0][:SKILL_SUMMARY_MAX] if body else "")
+-    return {"name": theo_ngon_ngu(meta, "name", lang) or smd.parent.name,
+-            "description": desc,
+-            "group": meta.get("group") or "Chung"}
++    ket_qua = {"name": theo_ngon_ngu(meta, "name", lang) or smd.parent.name,
++               "description": desc,
++               "group": meta.get("group") or "Chung"}
++    try:
++        st = smd.stat()
++        _META_CACHE[(str(smd), lang)] = (st.st_mtime_ns, st.st_size, dict(ket_qua))
++    except OSError:
++        pass
++    return ket_qua
+ 
+ 
+ def _iter_skill_dirs(base: Path):

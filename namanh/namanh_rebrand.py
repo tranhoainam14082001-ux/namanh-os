@@ -570,7 +570,7 @@ _con_old = _con.read_bytes().decode('utf-8').replace('\r\n', '\n')
 _con_crlf = '\r\n' in _con.read_bytes().decode('utf-8')
 if KT_MARK not in _con_old:
     _b1 = '  const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));\n'
-    _b2 = 'ids: ["tasks", "workspace", "teams", "conversations"] },'
+    _b2 = 'ids: ["tasks", "workspace", '   # chi khop dau nhom: tac gia them muc o cuoi (vd "share") van dung
     if _con_old.count(_b1) != 1 or _con_old.count(_b2) != 1:
         print('LOI: dashboard/console.js khong con dung cho doan menu ke toan (ma Javis goc da doi?) - kiem tra lai namanh_rebrand.py', file=sys.stderr)
         sys.exit(2)
@@ -588,7 +588,7 @@ if KT_MARK not in _con_old:
         '  };\n'
     )
     _new_con = _con_old.replace(_b1, _b1 + _kt_items, 1).replace(
-        _b2, 'ids: ["tasks", "nm_ketoan", "nm_ketoan_bot", "workspace", "teams", "conversations"] },', 1)
+        _b2, 'ids: ["tasks", "nm_ketoan", "nm_ketoan_bot", "workspace", ', 1)
     _con.write_bytes((_new_con.replace('\n', '\r\n') if _con_crlf else _new_con).encode('utf-8'))
     if 'dashboard/console.js' not in changed: changed.append('dashboard/console.js')
 

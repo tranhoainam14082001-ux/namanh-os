@@ -1,0 +1,54 @@
+diff --git a/server/zalo_bot.py b/server/zalo_bot.py
+index 22926ad..b88dd62 100644
+--- a/server/zalo_bot.py
++++ b/server/zalo_bot.py
+@@ -58,6 +58,13 @@ ZALO_API = "https://bot-api.zaloplatforms.com/bot{token}/{method}"
+ # Trần thật của `sendMessage` là 2000. Chừa lại một ít cho phần đuôi dòng vết và cho ký tự
+ # nhiều byte: cắt sát trần rồi bị từ chối cả tin thì người hỏi không nhận được gì.
+ MAX_TIN = 1900
++
++
++def _gio() -> str:
++    """Dấu giờ cho dòng log, để đối chiếu lỗi gửi với đúng cuộc hội thoại."""
++    return time.strftime("[%Y-%m-%d %H:%M:%S]")
++
++
+ TYPING_MOI_GIAY = 4.0     # chưa đo được Zalo tắt chấm sau bao lâu; lấy nhịp an toàn như Telegram
+ MAX_DEDUPE = 2000         # số message_id nhớ để chống trùng
+ MAX_TAI_MB = 20           # trần tải file người dùng gửi lên, tự đặt (Zalo chưa công bố)
+@@ -409,12 +416,32 @@ class ZaloBot(HangLuot):
+                 payload = {"chat_id": chat, "text": chunk}
+                 if co_md:
+                     payload["parse_mode"] = "markdown"
+-                d = await self._api(client, "sendMessage", **payload)
++                d = await self._gui_co_thu_lai(client, payload)
+                 if d.get("ok"):
+                     break
++                if d.get("loi_mang"):
++                    # Mạng hỏng, không phải Zalo từ chối nội dung: gửi bản chữ trơn cũng vô ích.
++                    print(f"{_gio()} [zalo send] KHÔNG GỬI ĐƯỢC sau 3 lần thử (lỗi mạng): "
++                          f"{str(d.get('description'))[:200]}", file=sys.stderr)
++                    return
+                 if not co_md:
+-                    print(f"[zalo send] chữ trơn vẫn lỗi: {str(d.get('description'))[:200]}",
+-                          file=sys.stderr)
++                    print(f"{_gio()} [zalo send] KHÔNG GỬI ĐƯỢC, chữ trơn bị Zalo từ chối: "
++                          f"{str(d.get('description'))[:200]}", file=sys.stderr)
++
++    async def _gui_co_thu_lai(self, client, payload):
++        """Gửi một tin, thử lại tối đa 3 lần khi lỗi mạng (đứt kết nối, timeout đọc).
++
++        Chỉ thử lại với `loi_mang`. Zalo từ chối nội dung thì trả về ngay để bên gọi đổi sang chữ trơn.
++        Lưu ý: đứt sau khi Zalo đã nhận có thể gây tin lặp lại một lần.
++        """
++        d = {}
++        for i in range(3):
++            d = await self._api(client, "sendMessage", **payload)
++            if d.get("ok") or not d.get("loi_mang"):
++                return d
++            if i < 2:
++                await asyncio.sleep(2 ** i)
++        return d
+ 
+     async def _typing(self, client, chat):
+         await self._api(client, "sendChatAction", chat_id=chat, action="typing")

@@ -110,6 +110,15 @@ def main():
             encoding='utf-8',
         )
 
+    # 3f. Ban va on dinh (namanh/va/*.patch). Day la cai tien, khong bat buoc: tac gia doi code lam ban va
+    # khong khop thi canh bao va bo qua, khong chan ban cap nhat hang dem.
+    for f in sorted((NM / 'va').glob('*.patch')):
+        g = lambda *a: subprocess.run(['git', 'apply', *a, str(f)], cwd=ROOT, capture_output=True).returncode == 0
+        if g('--check') and g():
+            print('Da ap ban va', f.name)
+        else:
+            print('Canh bao: bo qua ban va', f.name, '(khong khop ma moi)')
+
     # 4. Trinh cai: gan .git cho ban tai ZIP, roi bat tu cap nhat moi dem
     add_line(
         'install.ps1',
