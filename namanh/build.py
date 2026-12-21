@@ -97,23 +97,6 @@ def main():
     print(r.stdout.strip())
     if r.returncode != 0: print(r.stderr); sys.exit('song_song.py that bai')
 
-    # 3d. Ban quyen dung thu 7 ngay & Mo khoa VietQR mua dut 499.000d (khach cu tu dong mien phi vinh vien)
-    shutil.copy2(NM / 'namanh_license.py', ROOT / 'server' / 'namanh_license.py')
-    shutil.copy2(NM / 'namanh_license_ui.js', ROOT / 'dashboard' / 'namanh-license.js')
-    patch('server/main.py',
-          'app.add_middleware(nen_phan_hoi.NenPhanHoi)',
-          'app.add_middleware(nen_phan_hoi.NenPhanHoi)\nimport namanh_license; namanh_license.attach(app)')
-    idx_html = ROOT / 'dashboard' / 'index.html'
-    html_txt = idx_html.read_text(encoding='utf-8')
-    if 'namanh-license.js' not in html_txt:
-        if '</body>' not in html_txt:
-            sys.exit('Khong tim thay the </body> trong dashboard/index.html - can kiem tra lai build.py')
-        idx_html.write_text(
-            html_txt.replace('</body>', '  <script src="/static/namanh-license.js?v=1"></script>\n</body>', 1),
-            encoding='utf-8',
-        )
-    add_line('.gitignore', '\nserver/namanh_license.json\n', marker='server/namanh_license.json')
-
     # 3e. Ke toan NAMANH (menu trai, duoi Nhiem vu) + tro ly Ke Toan AI: cong cu tinh, script mo khung phu, skill ke toan
     shutil.copy2(NM / 'ketoan' / 'index.html', ROOT / 'dashboard' / 'namanh-ketoan.html')
     shutil.copy2(NM / 'namanh_ketoan_ui.js', ROOT / 'dashboard' / 'namanh-ketoan-ui.js')
