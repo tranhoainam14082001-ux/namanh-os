@@ -1,0 +1,39 @@
+diff --git a/server/zalo_bot.py b/server/zalo_bot.py
+index b88dd62..2e12720 100644
+--- a/server/zalo_bot.py
++++ b/server/zalo_bot.py
+@@ -58,6 +58,25 @@ ZALO_API = "https://bot-api.zaloplatforms.com/bot{token}/{method}"
+ # Trần thật của `sendMessage` là 2000. Chừa lại một ít cho phần đuôi dòng vết và cho ký tự
+ # nhiều byte: cắt sát trần rồi bị từ chối cả tin thì người hỏi không nhận được gì.
+ MAX_TIN = 1900
++# Trần theo BYTE UTF-8: đo 22/12/2026, gói sendMessage quá ~900 byte nội dung bị đứt kết nối sau ~19s trên mạng này.
++MAX_TIN_BYTE = 800
++
++
++def _chia_tin(text):
++    """Cắt thành các đoạn không quá MAX_TIN_BYTE byte, ưu tiên cắt ở xuống dòng rồi dấu cách."""
++    ds = []
++    while len(text.encode("utf-8")) > MAX_TIN_BYTE:
++        dau = text.encode("utf-8")[:MAX_TIN_BYTE].decode("utf-8", "ignore")
++        cat = dau.rfind("\n")
++        if cat < len(dau) // 2:
++            cat = dau.rfind(" ")
++        if cat < len(dau) // 2:
++            cat = len(dau)
++        ds.append(text[:cat].rstrip())
++        text = text[cat:].lstrip()
++    if text:
++        ds.append(text)
++    return ds
+ 
+ 
+ def _gio() -> str:
+@@ -407,7 +426,7 @@ class ZaloBot(HangLuot):
+         if not str(text or "").strip() and self.giau_trang_thai:
+             return
+         text = text or "(không có nội dung)"
+-        chunks = [text[i:i + MAX_TIN] for i in range(0, len(text), MAX_TIN)] or [text]
++        chunks = _chia_tin(text) or [text]
+         for chunk in chunks:
+             # Markdown trước, hỏng thì gửi lại chữ trơn. Cùng vòng hai bước với Telegram, và
+             # cần thật: markdown của Zalo có thẻ màu dạng {red}...{/red}, nên một dấu ngoặc
