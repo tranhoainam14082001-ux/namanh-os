@@ -102,6 +102,7 @@ def main():
     shutil.copy2(NM / 'namanh_ketoan_ui.js', ROOT / 'dashboard' / 'namanh-ketoan-ui.js')
     (ROOT / '.claude' / 'skills' / 'ke-toan-viet-nam').mkdir(parents=True, exist_ok=True)
     shutil.copy2(NM / 'ketoan' / 'SKILL.md', ROOT / '.claude' / 'skills' / 'ke-toan-viet-nam' / 'SKILL.md')
+    idx_html = ROOT / 'dashboard' / 'index.html'
     html_txt = idx_html.read_text(encoding='utf-8')
     if 'namanh-ketoan-ui.js' not in html_txt:
         idx_html.write_text(
