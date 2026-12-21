@@ -6,7 +6,7 @@ roi day ket qua len nhanh main. Moi may cai NAMANH.OS cap nhat tu nhanh main do.
 
 Chay tay (de thu):  python namanh/build.py [--upstream <thu-muc-javis-os-da-tai>]
 """
-import json, os, re, shutil, subprocess, sys, tempfile, pathlib
+import json, os, re, shutil, subprocess, sys, tempfile, time, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NM = ROOT / 'namanh'
@@ -21,6 +21,21 @@ def sh(*a, **k):
     return subprocess.run(a, check=True, text=True, capture_output=True, **k).stdout.strip()
 
 
+def tai_ban_goc(dich, so_lan=3, cho=30):
+    """Tai Javis OS goc, thu lai vai lan: may chu goc thinh thoang chap chon, khong de hong ca ban phat hanh."""
+    for lan in range(1, so_lan + 1):
+        r = subprocess.run(['git', 'clone', '--depth', '1', '--branch', 'main', UPSTREAM_URL, str(dich)],
+                           text=True, capture_output=True)
+        if r.returncode == 0:
+            return
+        loi = ' '.join((r.stderr or '').split())[-300:]
+        print(f'Tai ban goc that bai (lan {lan}/{so_lan}): {loi}', flush=True)
+        shutil.rmtree(dich, ignore_errors=True)
+        if lan < so_lan:
+            time.sleep(cho * lan)
+    sys.exit(f'Khong tai duoc Javis OS goc: {loi}')
+
+
 def main():
     args = sys.argv[1:]
     up = pathlib.Path(args[args.index('--upstream') + 1]) if '--upstream' in args else None
@@ -29,7 +44,7 @@ def main():
         tmp = pathlib.Path(tempfile.mkdtemp())
         up = tmp / 'javis-os'
         print('Tai Javis OS moi nhat:', UPSTREAM_URL)
-        sh('git', 'clone', '--depth', '1', '--branch', 'main', UPSTREAM_URL, str(up))
+        tai_ban_goc(up)
     up_version = (up / 'VERSION').read_text(encoding='utf-8').strip()
 
     # 1. Thay toan bo ma bang ban goc moi nhat (giu .git va namanh/)
@@ -229,4 +244,10 @@ def add_license_line(line):
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit as e:
+        # Dong ::error:: hien ngay tren trang Action, xem duoc ma khong can dang nhap de doc nhat ky.
+        if isinstance(e.code, str):
+            print('::error::' + ' '.join(e.code.split()), flush=True)
+        raise
