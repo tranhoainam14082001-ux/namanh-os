@@ -74,6 +74,16 @@ def check(name, cond, extra=""):
         _fails.append(name)
 
 
+
+from datetime import datetime, timezone, timedelta
+from unittest.mock import patch
+
+stamp = datetime(2026, 12, 20, 17, 12, tzinfo=timezone.utc).timestamp()
+for offset, expected in [(7, "21/12 00:12"), (-5, "20/12 12:12")]:
+    with patch.object(iac.localefmt, "tz", return_value=timezone(timedelta(hours=offset))):
+        line = iac._message_line({"created_at": stamp, "text": "Hi"}, {}, "Lan")
+        check("customer message uses the configured timezone " + expected, expected in line, line)
+
 # ---- the engine, faked one level below `_tg_answer` so the real shell (sessions, storing, end of turn) runs ----
 CALLS = []
 ANSWER = {"text": ""}
@@ -408,9 +418,9 @@ rows = agent_lessons.lessons(main._resonance_store(), key, scope=agent_lessons.C
 check("undo takes it back", r.json().get("state") == "new" and not rows, rows)
 check("and the bot no longer reads it", rule not in chatbot_runtime.build_bot_prompt(chatbot_store.get_bot(bot)))
 
-r = cl.post(f"/conversations/{conv}/agent-chat/rule", data={"text": rule, "action": "save", "where": "one"})
+r = cl.post(f"/conversations/{conv}/agent-chat/rule", data={"text": rule, "action": "save"})
 c2 = conversations.chi_tiet(conv) or {}
-check("saved for this customer only: a rule kept on this chat, the profile untouched",
+check("omitted scope saves for this customer only: a rule kept on this chat, the profile untouched",
       r.json().get("where") == "one" and [x["text"] for x in conversations.taught_rules(c2)] == [rule]
       and c2.get("customer_note") == "Khách ở Hà Nội, hỏi đá cắt inox.", (conversations.taught_rules(c2), c2.get("customer_note")))
 cfg = chatbot_store.get_bot(bot)

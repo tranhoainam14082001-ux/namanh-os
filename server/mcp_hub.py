@@ -28,6 +28,7 @@ from urllib.parse import quote, unquote
 from fastapi.responses import JSONResponse, Response
 
 import access
+import account_inbox
 import brain_scope
 import chatbot_doc_tools
 import coding_files
@@ -260,7 +261,24 @@ OWNER_ONLY_TOOLS = frozenset({"javis_reply_policy", "javis_reply_policy_tune", "
                               "inbox_find", "inbox_reply",
                               # 2026-11-05 audit: adds an MCP server to the store EVERY brain shares and dials it
                               # at once. A customer must never plant a server in the owner's tool list.
-                              "javis_add_mcp"})
+                              "javis_add_mcp",
+                              # 2026-12-21: lists and reads workflow runs (their steps and outputs). A stranger
+                              # chatting with a bot must never read the owner's runs. Accounts were already refused.
+                              "javis_workflow"})
+
+# C6 (2026-12-20): of OWNER_ONLY_TOOLS, the ones an account that is not the owner may still get in its own turn: the
+# customer inbox tools, scoped per call to the channel accounts its permission provider granted (account_inbox.py).
+# A customer bot never gets them.
+ACCOUNT_OPEN_TOOLS = account_inbox.TOOLS
+
+
+def hidden_tools(account: str = "") -> frozenset:
+    """The owner-only tools to take out of a list: all of OWNER_ONLY_TOOLS for a customer bot (no account), all but
+    ACCOUNT_OPEN_TOOLS for the turn of an account that is not the owner (`identity.turn_account`). A turn stamped with
+    nobody gets nothing more than a bot."""
+    if account and account != identity.NO_ACCOUNT:
+        return OWNER_ONLY_TOOLS - ACCOUNT_OPEN_TOOLS
+    return OWNER_ONLY_TOOLS
 
 
 # ============================================================
@@ -2885,10 +2903,28 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         # An account that is not the owner gets no plugin tool yet: reminders, loops, team jobs and the like do not
         # record who made them, so their later runs would act with the owner's reach. The confined chat of such an
         # account opens the ones that are safe for it (plugins_host also refuses the call itself).
-        if include_plugins and not who:
+        # C6 (2026-12-20): the customer inbox tools, for an account that holds the inbox of at least one channel account
+        # (account_inbox.py). C7 (2026-12-20): the background tools (account_background.TOOLS), for an account whose
+        # provider grants background work. The plugins check again at every call.
+        account_tools = None
+        if include_plugins and who and who != identity.NO_ACCOUNT:
+            import account_background
+            account_tools = frozenset()
+            if await asyncio.to_thread(lambda: bool(account_inbox.levels(who))):
+                account_tools |= ACCOUNT_OPEN_TOOLS
+            if await asyncio.to_thread(account_background.may_create_any, who):
+                account_tools |= account_background.TOOLS
+        if include_plugins and (not who or account_tools):
             p_tools, p_route = await asyncio.to_thread(plugins_host.plugin_tools, mode, vault_root)
             for t in p_tools:
                 fn = t["fn"]
+                if account_tools is not None and not (
+                        fn in account_tools and p_route[fn].get("source_id") in (
+                            f"{account_inbox.PLUGIN_SOURCE}:{account_inbox.PLUGIN_SLUG}"
+                            if fn in ACCOUNT_OPEN_TOOLS else None,
+                            f"{account_background.PLUGIN_SOURCE}:{account_background.TOOL_PLUGINS[fn]}"
+                            if fn in account_background.TOOLS else None)):
+                    continue
                 if fn in route:
                     print(f"[hub] plugin tool '{fn}' trùng tool đã có - bỏ qua", file=sys.stderr)
                     continue
@@ -2908,8 +2944,9 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     # Owner-only tools leave a bot's list BEFORE the lazy tier, or `javis_run_tool` would still dispatch them. The
     # same goes for an account that is not the owner.
     if for_bot or who:
-        tools_spec = [t for t in tools_spec if t.get("fn") not in OWNER_ONLY_TOOLS]
-        for fn in OWNER_ONLY_TOOLS:
+        hide = hidden_tools(who)
+        tools_spec = [t for t in tools_spec if t.get("fn") not in hide]
+        for fn in hide:
             route.pop(fn, None)
 
     # Snapshot ĐẦY ĐỦ trước lazy cho Capability Registry Phase 2. Registry chỉ dùng metadata;
@@ -3523,6 +3560,10 @@ async def _handle_one(msg, mode, include_plugins=True, include_ambient=False, va
     return _rpc_error(mid, -32601, f"method không hỗ trợ: {method}")
 
 
+# The hub levels from lightest to fullest, for capping a turn's level (handle_http).
+_MODE_RANK = {"suggest": 0, "auto": 1, "full": 2}
+
+
 async def handle_http(request):
     """POST /hub/mcp - auth bằng Bearer hub_token (KHÔNG dùng session dashboard)."""
     auth = request.headers.get("authorization") or ""
@@ -3583,7 +3624,13 @@ async def handle_http(request):
     # ALWAYS bind, even to None: this request must never inherit a turn from whatever context
     # the server happens to run it in.
     turn_key = own_key or request.headers.get(turn_context.HEADER.lower())
-    tok = turn_context.bind(turn_context.resolve_key(turn_key))
+    bound = turn_context.resolve_key(turn_key)
+    # C7 (2026-12-20): a turn that names its own hub level (an account's background run at its item's level) is never
+    # served above it, whatever header its engine's config carries.
+    cap = str((bound or {}).get("hub_mode") or "") if isinstance(bound, dict) else ""
+    if cap in _MODE_RANK and _MODE_RANK.get(mode, 99) > _MODE_RANK[cap]:
+        mode = cap
+    tok = turn_context.bind(bound)
     # The same key names this turn's record of repeated results (tool_result_reuse, CLI engines).
     reuse_tok = tool_result_reuse.HUB_TURN.set(tool_result_reuse.turn_id_for_key(turn_key))
     # CLI engines also load skills natively from `.claude/skills`; an improvement overlay served only

@@ -858,7 +858,7 @@ class Transport:
         url = str((ev.get("metadata") or {}).get("image_url") or "")
         if not nguoi or not url or (minh and nguoi == minh):
             return False
-        if time.time() - float(ev.get("created_at") or 0) > zc.TUOI_TOI_DA:
+        if zc.too_old(ev, time.time()):
             return False
         try:
             self.policy.nho_anh({"chat_id": thread, "chat_type": "group", "user_id": nguoi, "co_anh": True,
@@ -1106,7 +1106,7 @@ class Transport:
         # bot's yield time (`zc.tay_im_cua`, default `CHO_CHU_TRA_LOI`) has passed since the owner's LAST hand-typed
         # message; in groups this happens only when the bot's yield time was saved explicitly (`zc.yield_explicit`).
         sau_chu_im = bool((ev.get("metadata") or {}).get("sau_chu_im"))
-        if time.time() - float(ev.get("created_at") or 0) > zc.TUOI_TOI_DA and not sau_chu_im:
+        if zc.too_old(ev, time.time()) and not sau_chu_im:
             return
         # With a 0-minute yield the bot does not go quiet, but a private message the owner has already answered by
         # hand is not answered again under the owner's name (held turns are filtered the same way in `xa_cho_chu`).
@@ -1306,14 +1306,10 @@ class Transport:
                     meta["bo_do_n"] = dropped
                     if cu:
                         _apply_group_carry(meta, cu)
-                # "Đang soạn tin" while the reply is written. Private chat (0.413.0): from the start of the turn, after
-                # TYPING_DELAY so a quick silent turn shows nothing. Group: only once `chatbot_runtime` knows the turn
-                # will be answered (judge said reply, not taken over), with no delay: most group turns end in silence
-                # by design, and an indicator followed by nothing reads as a person who changed their mind.
+                # Groups have a judge. In private chats only the finished answer tells
+                # us whether this is a real send, a reaction, or a silent handoff.
                 go = TypingHandle(self.conn_id, thread, loai)
-                if not nhom:
-                    go.start()
-                elif self.group_typing():
+                if nhom and self.group_typing():
                     meta["_on_compose"] = lambda: go.start(0)
                 if sticker_key:
                     _STICKER_TURNS[sticker_key] = time.time()
@@ -1358,6 +1354,8 @@ class Transport:
                     else:
                         cau = str(out or "").strip()
                     if (cau or anh) and zc._BOTS.get(self.conn_id) is self:
+                        if not nhom:
+                            go.start(0)
                         sent = None
                         if cau:
                             sent = await self._gui(thread, cau, loai, meta, receipt_row=receipt_row)

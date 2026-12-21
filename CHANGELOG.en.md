@@ -8,6 +8,136 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.782.0] - 2026-12-21
+### Added
+- **Set up Cloud in GitHub chat.** Click Local and choose Cloud. Javis checks the account and project, guides you through connecting Codex or Claude Code and keeps your draft intact. No Docker or environment changes are required.
+
+## [0.781.2] - 2026-12-21
+### Improved
+- **Choose Cloud or Local in GitHub chat.** Select a repository to see the picker after updating. It defaults to Local when Cloud is off. No Docker changes are required to see it.
+### Fixed
+- **GitHub chat in the cloud.** Codex gets an empty Git repository for new and resumed turns. Claude Code checks the environment and uses a dedicated verified session for Anthropic-hosted runs.
+
+## [0.781.1] - 2026-12-21
+### Security
+- **After signing out, the browser no longer keeps chat content.** After a sign-out the browser could still hold a copy of the main chat, the goals set for a chat, a message typed but not yet delivered, and lists of chat ids. All of it is now removed together, by all three sign-out buttons (the Settings window, the Account page, the set-password screen).
+- **Other open tabs leave too.** With Javis open in two tabs, signing out in one makes the other reload to the sign-in screen, and it no longer writes the chat back into the browser, even when an answer arrives at that very moment.
+
+## [0.781.0] - 2026-12-21
+### Added
+- **Choose where to run code in GitHub chat.** With the experimental picker enabled, choose Local or a verified Cloud connection. The chat keeps its repository, branch and model after the first accepted message.
+
+## [0.780.1] - 2026-12-21
+### Fixed
+- Chatbots now excerpt long passages around matching terms. Price lists that repeat common words are less likely to crowd out a matching product code.
+
+## [0.780.0] - 2026-12-21
+### Added
+- **OpenCode Go on the OpenAI Compatible card.** Pick OpenCode Go from the list and paste the API key to use the Go plan's OpenAI-format models (GLM, Kimi, DeepSeek...). Javis sends the `x-opencode-session` header OpenCode Go requires, one id per conversation, so there is no 400 MissingSessionID and no header to add by hand.
+
+## [0.779.1] - 2026-12-21
+### Fixed
+- **Quick clicks across partners no longer bring extra requests along.** After 0.776.5, every partner clicked past still left one read in the next chat open. The next open now reads only the chat being opened.
+### Security
+- **Signing out removes the chats kept in the browser.** On a shared machine, the sign-out button in the Settings window used to leave the chat copies kept in the browser, and both sign-out buttons (the Settings window and the Account page) left the main chat's latest messages, the partner on screen and each partner's last chat. These are now removed on sign-out. A few smaller notes, such as a chat's goal, still stay. Nothing changes on the server.
+
+## [0.779.0] - 2026-12-21
+### Added
+- Set separate bot hours for each weekday. In private Messenger and Zalo OA chats in AI mode, opt into an off-hours reply after a customer has waited for staff.
+- See dates while scrolling. Agent discussions default to chat-specific rules and distinguish private chat access from permission to teach the bot in groups.
+- Local MCP sign-in can use a short callback path for selected hosts.
+### Fixed
+- Messenger bots preserve the order of text and photos. Bots can combine new messages before sending when no tool ran during composition.
+- Reports with a deduplication key track each delivery channel separately. Javis retries eligible Telegram reports after connection failures.
+- Personal Zalo can handle delayed messages after reconnecting. Update Pancake Chat to 1.4.0 to distinguish groups, staff and automated messages.
+- Antigravity isolates permissions between turns and checks account availability. Teams retain more context and select a compatible model on quota exhaustion.
+- Claude Code can finish a reply when a timed-out command automatically moves to the background. Ollama Local retries an empty streamed reply after a tool call.
+
+## [0.778.0] - 2026-12-21
+### Improved
+- **The interface no longer slows down with background work.** On a machine with few cores (a 2-core VPS, say), many engines and background jobs running together made every click wait in line for the CPU, and a chat could fail to open. The engines (Claude Code, Codex, Grok, Antigravity), the shell commands they run and scheduled scripts now step back from the CPU in favour of the web server. Background work hardly slows down, since it only yields at the moment the interface needs the CPU. Works on Linux and macOS, for processes started after the update. The engine that answers in a voice call keeps its priority.
+
+## [0.777.1] - 2026-12-21
+### Fixed
+- Chatbot settings now show the correct version for tag filtering. Update the Pancake chat pack to 1.3.3 or later before enabling the filter.
+
+## [0.777.0] - 2026-12-21
+### Added
+- In chatbot settings, enter tag names to answer only Pancake private chats with at least one matching tag. Leave blank to keep existing behavior. Filtering requires Pancake chat 1.3.2 or later to read tags.
+- Play new Messenger voice notes and videos in the inbox when Javis can download them, even without transcription.
+- Send 2 to 30 photos together in a Messenger Page chat. Javis can fall back to individual photos when Meta rejects the album format.
+
+## [0.776.5] - 2026-12-21
+### Fixed
+- **The Partners page no longer shows "Could not open conversation" because one request to the server failed.** The partner's remembered chat stays on screen, readable and ready for a message, instead of being cleared with an error.
+### Improved
+- **Switching partners is much lighter on the server.** Each click used to carry the chats of the partner just left (quick clicks could reach 40 reads per click). Now it is 5 to 9 reads, all for the chat being opened.
+- **After a page reload, a click on a partner shows its chat at once.** Javis remembers each partner's latest chat in the browser, Javis Core included, so the click no longer waits for two requests in a row.
+
+## [0.776.4] - 2026-12-21
+### Security
+- **Workflow history shows an account only the runs of brains it may open.** The `javis_workflow` tool now checks the brain of each run: a run in another brain reads as an unknown id, and the list for a brain the account cannot open is empty. The owner still sees every run as before.
+- **Customer bots no longer get `javis_workflow`.** A stranger chatting with a bot could ask it to list and read the owner's workflow runs in the bot's brain. The tool is now owner-only.
+
+## [0.776.3] - 2026-12-21
+### Fixed
+- Saving workflow steps after switching languages in another tab preserves both versions of the name and description.
+- Imported Agency Agents assistants keep custom roles. Telegram and project commands recognize both original and translated assistant names.
+
+## [0.776.2] - 2026-12-21
+### Fixed
+- Bots hold the whole reply when an owner handoff marker includes Vietnamese accents. Read-only bots in private chats on the shared queue can combine follow-up questions while a reply is being drafted. Personal Zalo skips the typing indicator for reactions alone.
+- The inbox shows all photos in a batch and readable Zalo sticker and contact labels. Voice messages retain transcripts and hide internal instructions. Agent discussions use the configured time zone.
+- Long single-line tool results take less time to process.
+- A local GitHub check timeout blocks the push without starting a code repair. Each repository can set its own time limit through the API.
+
+## [0.776.1] - 2026-12-21
+### Fixed
+- Store packages with translations now show assistant names, roles, workflows and connection instructions in your interface language. Assistants use your selected reply language for assignments.
+
+## [0.776.0] - 2026-12-21
+### Added
+- **Password links go straight to the person's own Telegram or Zalo.** A user-management pack can now have Javis send an invite or reset link to the private chat that person linked with the owner's bot, so whoever pressed reset never sees the link. If it cannot be sent, no link is made and the old password stays.
+- **A pack can leave a notice in one person's bell.** Only that person sees it, not the owner.
+### Fixed
+- **Background results of other accounts now reach their linked Telegram or Zalo chat.** They were refused because that chat is not on the owner's list, so they only showed in the bell.
+
+## [0.775.0] - 2026-12-21
+### Added
+- **An action log and usage per person** for the user management pack: who called which connection, when, allowed or refused, plus each day's turns, tokens and cost. Never the content of chats or what was sent.
+- **The owner can read a person's chats, read only**, on the page `/view-as?id=<account>`. Nothing is sent or changed.
+- **Every look is recorded and the person is told**: one line in the security log for each read, and a notice in their bell (at most once an hour), in their own language.
+
+## [0.774.1] - 2026-12-21
+### Fixed
+- **Opening the Terminal in Javis no longer hangs the whole server.** Starting the shell used to run on the web server's main loop and could block forever when another thread held a lock at that moment: the site stopped answering and Docker reported unhealthy. The shell now starts on its own thread, in a way that cannot get stuck like that; Ctrl-C works as before.
+- **`javis-guard` restarts a hung Javis.** When the container keeps running but stays unhealthy for 2 minutes, the guard restarts it (at most once every 15 minutes). Machines installed earlier need one Redeploy with the new compose file to get the new guard.
+
+## [0.774.0] - 2026-12-21
+### Added
+- **Members set their own background work.** When the user-management pack allows it, a person other than the owner asks Javis in chat for reminders and one-off jobs; at the higher level also loops, in their own sub brain.
+- **My background work** on a member's Account page: see, switch and cancel their own items only.
+### Security
+- A member's background work always runs as that person, on their own confined chat path: only the connections and levels they were granted, no shell. Results go only to their own chats (any other recipient falls back to their bell). A lock, a removal or access taken back pauses the work; it is never handed to the owner. Each person keeps at most 20 reminders, 5 loops and 20 waiting jobs, runs one job at a time, and repeats no faster than every 15 minutes.
+- **Whose model and plan:** a member's background work runs on the main model they picked (if granted), otherwise on the background model the owner set on the Models page, and always spends the owner's API key or subscription plan. A plan (Claude, ChatGPT, Grok, Antigravity) used for several people's work is shared-account use its terms may not allow; set the background model to an API key.
+
+## [0.773.0] - 2026-12-21
+### Added
+- **Accounts other than the owner get their own Bot inbox.** When the user-management pack allows it, an account sees the Chatbot page with only the bots shared with it: at View only it reads their chats, at Reply it gets a box to answer the customer. A reply carries the sender's name and never takes the chat away from its bot. In chat, that account's `inbox_find` and `inbox_reply` reach only those bots too. An older user-management pack that does not declare the inbox permission changes nothing.
+
+## [0.772.0] - 2026-12-21
+### Added
+- **Invite links to set a password.** The person opens the link, picks a password and goes straight into Javis; nobody else ever knows it. A link works once, runs out after 7 days, and also replaces a forgotten password.
+- **Temporary passwords must be changed at the first sign-in.** Signing in with one shows only the "Set your password" screen until the person sets their own.
+- **Members change their own password** in the Security section of their Account page.
+### Security
+- The code in an invite link sits after the `#`, so it never reaches the server or its logs; it is stored hashed, bound to the exact account it was made for, taken back when the account is locked, every failure gets the same answer and tries are limited. Setting a new password signs that account out everywhere else.
+
+## [0.771.0] - 2026-12-21
+### Added
+- **User management gets four new permission questions:** view or reply to customers in one bot account's inbox,
+- **Older packs are not affected.** A pack is asked a new question only when it declares that it answers it. For a
+
 ## [0.770.1] - 2026-12-21
 ### Security
 - **A person's own Sub Brain opens only for them and the owner.** Before, another account could read it when granted

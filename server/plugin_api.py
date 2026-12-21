@@ -25,7 +25,10 @@ VERSION = 1
 OLDEST = 1
 
 # What a plugin may call on `ctx.accounts()`.
-ACCOUNT_FUNCTIONS = ("listed", "get", "create", "rename", "set_password", "set_status", "remove")
+# 2026-12-20: `set_temporary_password` and `must_change_password` (Javis Business v4). Invite links are ctx methods
+# (`create_invite`, `revoke_invites`, `invite_status`, `set_temporary_password`), read with the rest of ctx below.
+ACCOUNT_FUNCTIONS = ("listed", "get", "create", "rename", "set_password", "set_status", "remove",
+                     "set_temporary_password", "must_change_password")
 # What a plugin may call on `ctx.own_sub_brains()` (own_sub_brain.py).
 OWN_SUB_BRAIN_FUNCTIONS = ("create", "find", "release", "release_account", "owner_of")
 
@@ -78,6 +81,7 @@ def _parameters(fn) -> list:
 def contract() -> dict:
     """The plugin surface as the code has it now."""
     import access
+    import account_activity
     import accounts
     import own_sub_brain
     import identity
@@ -115,10 +119,28 @@ def contract() -> dict:
             # The question whether an account may use the owner's bot on a channel from its linked chat
             # (access.channel_allowed, D6).
             "channel_question_keys": ["channel", "kind"],
+            # Declared kinds (2026-12-20, Javis Business v4): a provider is asked these only when its
+            # register_permission_provider(..., kinds=[...]) names them; otherwise the core answers the fallback.
+            "declared_kinds": list(access.DECLARED_KINDS),
+            # The customer chats of one channel account (access.inbox_level), asked from the top level down.
+            "inbox_question_keys": ["channel_account", "kind", "level"],
+            "inbox_levels": list(access.INBOX_LEVELS),
+            # Background work an account may create (access.background_level), asked from the top level down.
+            "background_question_keys": ["kind", "level"],
+            "background_levels": list(access.BACKGROUND_LEVELS),
+            # A share link or an exported file (access.share_allowed): one kind, "share", with `what`.
+            "share_question_keys": ["kind", "what"],
+            "share_whats": list(access.SHARE_WHATS),
+            # The daily spend limit (access.spend_limit): the answer is a number of USD a day, or True for none.
+            "spend_question_keys": ["kind"],
         },
         "principal_fields": [f.name for f in dataclasses.fields(identity.Principal)],
         "accounts": {name: _parameters(getattr(accounts, name)) for name in ACCOUNT_FUNCTIONS},
         "own_sub_brains": {name: _parameters(getattr(own_sub_brain, name)) for name in OWN_SUB_BRAIN_FUNCTIONS},
+        # C10 (2026-12-20): what `ctx.connection_audit` and `ctx.usage_for` return (account_activity.py).
+        "activity": {"audit_keys": list(account_activity.AUDIT_KEYS),
+                     "usage_keys": list(account_activity.USAGE_KEYS),
+                     "usage_account_keys": list(account_activity.USAGE_ACCOUNT_KEYS)},
     }
 
 
@@ -151,6 +173,9 @@ def broken_promises(stored: dict, now: dict) -> list:
                 out.append(f"{group}.{name} was removed")
             elif after[:len(before)] != before:
                 out.append(f"{group}.{name}: parameters changed from {before} to {after}")
+    act, act_now = stored.get("activity") or {}, now.get("activity") or {}
+    for key in ("audit_keys", "usage_keys", "usage_account_keys"):
+        gone("activity " + key[:-1].replace("_", " "), act.get(key), act_now.get(key))
     a, b = stored.get("access") or {}, now.get("access") or {}
     gone("access question key", a.get("question_keys"), b.get("question_keys"))
     gone("access class", a.get("classes"), b.get("classes"))
@@ -160,6 +185,14 @@ def broken_promises(stored: dict, now: dict) -> list:
     gone("access brain write question key", a.get("brain_write_question_keys"), b.get("brain_write_question_keys"))
     gone("access model question key", a.get("model_question_keys"), b.get("model_question_keys"))
     gone("access channel question key", a.get("channel_question_keys"), b.get("channel_question_keys"))
+    gone("access declared kind", a.get("declared_kinds"), b.get("declared_kinds"))
+    gone("access inbox question key", a.get("inbox_question_keys"), b.get("inbox_question_keys"))
+    gone("access inbox level", a.get("inbox_levels"), b.get("inbox_levels"))
+    gone("access background question key", a.get("background_question_keys"), b.get("background_question_keys"))
+    gone("access background level", a.get("background_levels"), b.get("background_levels"))
+    gone("access share question key", a.get("share_question_keys"), b.get("share_question_keys"))
+    gone("access share what", a.get("share_whats"), b.get("share_whats"))
+    gone("access spend question key", a.get("spend_question_keys"), b.get("spend_question_keys"))
     if a.get("question_version") != b.get("question_version"):
         out.append(f"the access question version changed from {a.get('question_version')} to {b.get('question_version')}")
     before, after = a.get("allowed") or [], b.get("allowed") or []

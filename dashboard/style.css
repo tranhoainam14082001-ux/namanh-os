@@ -6491,11 +6491,63 @@ select.bp-parent { cursor: pointer; }
 .vc-scroll th button { text-align: inherit; padding: 0; }
 .vc-scroll .ic { margin-left: 6px; color: var(--text2); }
 
+/* Single-repository execution shares the chat's tray and controls. */
+#executionProject, #executionPlace, #executionDialog button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--text2);
+  font: inherit; font-size: 14px; padding: 0 8px; min-height: 34px; cursor: pointer; white-space: nowrap;
+}
+#executionProject[hidden], #executionNote[hidden], #ghChip .cp-pin-x[hidden] { display: none; }
+#executionProject:hover, #executionPlace:hover, #executionDialog button:hover { background: var(--bg3); color: var(--text); }
+#executionProject svg, #executionPlace svg, .execution-badge { flex: none; width: 16px; height: 16px; }
+#executionPlace { color: var(--text); flex: none; }
+#executionNote { grid-row: 4; font-size: 14px; color: var(--text2); padding: 4px 10px; overflow-wrap: anywhere; }
+#executionNote a { color: var(--link-ink); }
+#executionDialog { margin: auto; width: min(380px, 92vw); max-height: 80dvh; overflow: auto; background: var(--bg2);
+  color: var(--text); padding: 20px; border: 1px solid var(--border); border-radius: 20px; }
+#executionDialog::backdrop { background: rgb(0 0 0 / .38); }
+#executionDialog h2 { margin: 0; font-size: 18px; }
+#executionDialog p { margin: 12px 0; line-height: 1.45; overflow-wrap: anywhere; color: var(--text2); }
+#executionDialog button { width: 100%; justify-content: start; min-height: 44px; font-size: 16px; color: var(--text); white-space: normal; }
+.cp-under:has(#executionProject:not([hidden])) .cp-chips { flex: 0 1 auto; overflow: hidden; }
+.cp-under:has(#executionProject:not([hidden])) .mb-chip { min-width: 0; flex-shrink: 1; }
+@media (max-width: 480px) {
+  #ghChip:has(#executionPlace) .gh-chip-br { display: none; }
+  #executionProject { padding: 0 3px; font-size: 13px; }
+  #executionProject svg { display: none; }
+  .cp-under:has(#executionProject:not([hidden])) { gap: 2px; }
+  .cp-under:has(#executionProject:not([hidden])) .mb-chip { padding: 0 3px; }
+}
+@media (pointer: coarse) {
+  #executionPlace, #executionProject { min-height: 44px; }
+  .hud-voice:has(#executionProject) { --cp-under-h: 46px; --cp-ctx-h: 46px; }
+}
+#executionDialog input { width: 100%; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+  font-size: 16px; color: var(--text); padding: 10px; margin-top: 6px; }
+#executionDialog a { color: var(--link-ink); }
+
+/* Cloud setup uses the same theme and composer controls as project settings. */
+#executionNote button { background: transparent; border: 0; color: var(--link-ink); font: inherit; cursor: pointer; text-decoration: underline; }
+#cloudSetup { width: min(412px, 92vw); max-height: 86dvh; padding: 22px; margin: auto; border-radius: 18px;
+  background: var(--bg2); color: var(--text); border: 1px solid var(--border); overflow: auto; overflow-wrap: anywhere; }
+#cloudSetup::backdrop { background: rgb(0 0 0 / .5); }
+#cloudSetup h2 { font-size: 19px; margin: 0; }
+#cloudSetup p { margin: 10px 0 16px; color: var(--text2); line-height: 1.5; }
+#cloudSetup strong { display: block; font-size: 15px; margin-bottom: 12px; }
+#cloudSetup a { display: block; color: var(--link-ink); padding-block: 8px; }
+#cloudSetup label { display: block; margin: 12px 0; font-size: 14px; }
+#cloudSetup input, #cloudSetup button { width: 100%; min-height: 44px; margin-top: 8px; border-radius: 10px; font-size: 16px;
+  background: var(--bg); color: var(--text); padding: 10px; border: 1px solid var(--border); white-space: normal; }
+#cloudSetup button { cursor: pointer; }
+#cloudSetup button:hover { background: var(--bg3); }
+#cloudSetup button.cloud-primary { background: var(--accent-solid); color: var(--on-accent, #111); font-weight: 600; }
+#cloudSetup button:disabled { opacity: .55; cursor: default; }
+
 /* NAMANH.OS theme */
 :root{--nm-grad-btn:linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 48%, #2563eb 100%)}
 html:root{--rail-bg:linear-gradient(180deg,#161d29 0%,#0c1119 100%)}
 html:root[data-theme="light"]{--rail-bg:linear-gradient(180deg,#ffffff 0%,#eef2f7 55%,#e2e8f0 100%)}
-html #voiceBtn:not(.in-call):not(.handsfree), html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .brw .bw-home-go, html .brw .bw-radio.bw-on .bw-rd::after, html .brw .bw-rchip.bw-on .bw-rd::after, html .brw .bw-sw.bw-on, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gb-count[aria-expanded="true"], html .gcard-btn:hover, html .inud-cai, html .jv-dataview .dv-add-go, html .loop-btn, html .ma-btn.pri, html .ma-steps li::before, html .mp-btn.primary, html .ni-grip, html .noti-count, html .noti-go, html .notification-badge, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .send-btn, html .settings-body .s-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .tm-ap-rp-foot .tm-ap-send, html .tm-at-badge, html .viec-kiem-btn.pri{background-image:var(--nm-grad-btn)}
+html #cloudSetup button.cloud-primary, html #voiceBtn:not(.in-call):not(.handsfree), html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .brw .bw-home-go, html .brw .bw-radio.bw-on .bw-rd::after, html .brw .bw-rchip.bw-on .bw-rd::after, html .brw .bw-sw.bw-on, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gb-count[aria-expanded="true"], html .gcard-btn:hover, html .inud-cai, html .jv-dataview .dv-add-go, html .loop-btn, html .ma-btn.pri, html .ma-steps li::before, html .mp-btn.primary, html .ni-grip, html .noti-count, html .noti-go, html .notification-badge, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .send-btn, html .settings-body .s-btn, html .sp-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .tm-ap-rp-foot .tm-ap-send, html .tm-at-badge, html .viec-kiem-btn.pri{background-image:var(--nm-grad-btn)}
 .brand-text,.rail-brand-text{background:linear-gradient(90deg, #93c5fd 0%, #e2e8f0 55%, #94a3b8 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 :root[data-theme="light"] .brand-text,:root[data-theme="light"] .rail-brand-text{background:linear-gradient(90deg, #1e3a8a 0%, #2563eb 45%, #64748b 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .rail-brand-text i{-webkit-text-fill-color:transparent}
@@ -6579,10 +6631,10 @@ html .ws-form input:focus,html .ws-form textarea:focus,html .ws-form select:focu
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.32);border-radius:999px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(100,116,139,.58)}
-html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gcard-btn:hover, html .inud-cai, html .loop-btn, html .ma-btn.pri, html .mp-btn.primary, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .settings-body .s-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .viec-kiem-btn.pri{border-radius:10px}
-html #voiceBtn:not(.in-call):not(.handsfree), html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .brw .bw-home-go, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gcard-btn:hover, html .inud-cai, html .jv-dataview .dv-add-go, html .loop-btn, html .ma-btn.pri, html .mp-btn.primary, html .noti-go, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .send-btn, html .settings-body .s-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .tm-ap-rp-foot .tm-ap-send, html .viec-kiem-btn.pri{color:#ffffff;font-weight:600;letter-spacing:.1px;box-shadow:0 6px 16px -6px rgba(37,99,235,.6),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .15s,filter .15s}
-html .ach-actions .ach-primary:hover, html .ag-act .ag-run:hover, html .ag-rule .ag-save:hover, html .agent-editor .ag-save-btn:hover, html .aj .aj-ask .ws-btn.primary:hover, html .aj .aj-wait .ws-btn.primary:hover, html .brw .bw-btn.bw-pri:hover, html .brw .bw-home-go:hover, html .eb-dock .eb-ok:hover, html .eb-fmt .eb-ok:hover, html .fm-use:hover, html .inud-cai:hover, html .jv-dataview .dv-add-go:hover, html .loop-btn:hover, html .ma-btn.pri:hover, html .mp-btn.primary:hover, html .noti-go:hover, html .owner-only-back:hover, html .pp-btn.pri:hover, html .pp-cam:hover, html .rail-foot .rf-install:hover, html .ro-save:hover, html .s-btn:hover, html .s-btn.run:hover, html .send-btn:hover, html .settings-body .s-btn:hover, html .ted-save:hover, html .tm-ap-acts .tm-ap-ok:hover, html .tm-ap-rp-foot .tm-ap-send:hover, html .viec-kiem-btn.pri:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(37,99,235,.7),inset 0 1px 0 rgba(255,255,255,.3)}
-html .ach-actions .ach-primary:active, html .ag-act .ag-run:active, html .ag-rule .ag-save:active, html .agent-editor .ag-save-btn:active, html .aj .aj-ask .ws-btn.primary:active, html .aj .aj-wait .ws-btn.primary:active, html .brw .bw-btn.bw-pri:active, html .brw .bw-home-go:active, html .eb-dock .eb-ok:active, html .eb-fmt .eb-ok:active, html .fm-use:active, html .inud-cai:active, html .jv-dataview .dv-add-go:active, html .loop-btn:active, html .ma-btn.pri:active, html .mp-btn.primary:active, html .noti-go:active, html .owner-only-back:active, html .pp-btn.pri:active, html .pp-cam:active, html .rail-foot .rf-install:active, html .ro-save:active, html .s-btn:active, html .s-btn.run:active, html .send-btn:active, html .settings-body .s-btn:active, html .ted-save:active, html .tm-ap-acts .tm-ap-ok:active, html .tm-ap-rp-foot .tm-ap-send:active, html .viec-kiem-btn.pri:active{transform:translateY(0);filter:brightness(.97);box-shadow:0 3px 8px -4px rgba(37,99,235,.6)}
+html #cloudSetup button.cloud-primary, html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gcard-btn:hover, html .inud-cai, html .loop-btn, html .ma-btn.pri, html .mp-btn.primary, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .settings-body .s-btn, html .sp-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .viec-kiem-btn.pri{border-radius:10px}
+html #cloudSetup button.cloud-primary, html #voiceBtn:not(.in-call):not(.handsfree), html .ach-actions .ach-primary, html .ag-act .ag-run, html .ag-rule .ag-save, html .agent-editor .ag-save-btn, html .aj .aj-ask .ws-btn.primary, html .aj .aj-wait .ws-btn.primary, html .brw .bw-btn.bw-pri, html .brw .bw-home-go, html .eb-dock .eb-ok, html .eb-fmt .eb-ok, html .fm-use, html .gcard-btn:hover, html .inud-cai, html .jv-dataview .dv-add-go, html .loop-btn, html .ma-btn.pri, html .mp-btn.primary, html .noti-go, html .owner-only-back, html .pp-btn.pri, html .pp-cam, html .rail-foot .rf-install, html .ro-save, html .s-btn, html .s-btn.run, html .send-btn, html .settings-body .s-btn, html .sp-btn, html .ted-save, html .tm-ap-acts .tm-ap-ok, html .tm-ap-rp-foot .tm-ap-send, html .viec-kiem-btn.pri{color:#ffffff;font-weight:600;letter-spacing:.1px;box-shadow:0 6px 16px -6px rgba(37,99,235,.6),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .15s,filter .15s}
+html #cloudSetup button.cloud-primary:hover, html .ach-actions .ach-primary:hover, html .ag-act .ag-run:hover, html .ag-rule .ag-save:hover, html .agent-editor .ag-save-btn:hover, html .aj .aj-ask .ws-btn.primary:hover, html .aj .aj-wait .ws-btn.primary:hover, html .brw .bw-btn.bw-pri:hover, html .brw .bw-home-go:hover, html .eb-dock .eb-ok:hover, html .eb-fmt .eb-ok:hover, html .fm-use:hover, html .inud-cai:hover, html .jv-dataview .dv-add-go:hover, html .loop-btn:hover, html .ma-btn.pri:hover, html .mp-btn.primary:hover, html .noti-go:hover, html .owner-only-back:hover, html .pp-btn.pri:hover, html .pp-cam:hover, html .rail-foot .rf-install:hover, html .ro-save:hover, html .s-btn:hover, html .s-btn.run:hover, html .send-btn:hover, html .settings-body .s-btn:hover, html .sp-btn:hover, html .ted-save:hover, html .tm-ap-acts .tm-ap-ok:hover, html .tm-ap-rp-foot .tm-ap-send:hover, html .viec-kiem-btn.pri:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(37,99,235,.7),inset 0 1px 0 rgba(255,255,255,.3)}
+html #cloudSetup button.cloud-primary:active, html .ach-actions .ach-primary:active, html .ag-act .ag-run:active, html .ag-rule .ag-save:active, html .agent-editor .ag-save-btn:active, html .aj .aj-ask .ws-btn.primary:active, html .aj .aj-wait .ws-btn.primary:active, html .brw .bw-btn.bw-pri:active, html .brw .bw-home-go:active, html .eb-dock .eb-ok:active, html .eb-fmt .eb-ok:active, html .fm-use:active, html .inud-cai:active, html .jv-dataview .dv-add-go:active, html .loop-btn:active, html .ma-btn.pri:active, html .mp-btn.primary:active, html .noti-go:active, html .owner-only-back:active, html .pp-btn.pri:active, html .pp-cam:active, html .rail-foot .rf-install:active, html .ro-save:active, html .s-btn:active, html .s-btn.run:active, html .send-btn:active, html .settings-body .s-btn:active, html .sp-btn:active, html .ted-save:active, html .tm-ap-acts .tm-ap-ok:active, html .tm-ap-rp-foot .tm-ap-send:active, html .viec-kiem-btn.pri:active{transform:translateY(0);filter:brightness(.97);box-shadow:0 3px 8px -4px rgba(37,99,235,.6)}
 html .ws-main,html .chatpage-main{background:radial-gradient(920px 460px at 85% -8%,rgba(37,99,235,.13),transparent 60%),radial-gradient(640px 380px at 10% 100%,rgba(14,165,233,.06),transparent 55%),#090e1a}
 html[data-theme="light"] .ws-main,html[data-theme="light"] .chatpage-main{background:radial-gradient(920px 440px at 88% -10%,rgba(37,99,235,.065),transparent 60%),linear-gradient(180deg,#f5f8fc 0%,#eef3fa 100%)}
 html .ws-bar{padding:0 2px 8px;gap:8px}

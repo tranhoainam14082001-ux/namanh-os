@@ -11,6 +11,28 @@
    "args=",
    "timeout="
   ],
+  "connection_audit": [
+   "user_ids=",
+   "since=",
+   "limit="
+  ],
+  "create_invite": [
+   "account_id",
+   "reset=",
+   "deliver="
+  ],
+  "invite_status": [
+   "account_id"
+  ],
+  "linked_chats": [
+   "account_id"
+  ],
+  "notify_account": [
+   "account_id",
+   "title",
+   "text",
+   "level="
+  ],
   "on_unload": [
    "fn"
   ],
@@ -36,7 +58,8 @@
    "no_cookie="
   ],
   "register_permission_provider": [
-   "provider"
+   "provider",
+   "kinds="
   ],
   "register_tool": [
    "name",
@@ -64,6 +87,17 @@
   "register_well_known": [
    "name",
    "handler"
+  ],
+  "revoke_invites": [
+   "account_id"
+  ],
+  "set_temporary_password": [
+   "account_id",
+   "password"
+  ],
+  "usage_for": [
+   "user_ids=",
+   "days="
   ]
  },
  "context_attributes": [
@@ -135,6 +169,40 @@
   "channel_question_keys": [
    "channel",
    "kind"
+  ],
+  "declared_kinds": [
+   "inbox",
+   "background",
+   "share",
+   "spend"
+  ],
+  "inbox_question_keys": [
+   "channel_account",
+   "kind",
+   "level"
+  ],
+  "inbox_levels": [
+   "view",
+   "reply"
+  ],
+  "background_question_keys": [
+   "kind",
+   "level"
+  ],
+  "background_levels": [
+   "reminder",
+   "loop"
+  ],
+  "share_question_keys": [
+   "kind",
+   "what"
+  ],
+  "share_whats": [
+   "link",
+   "export"
+  ],
+  "spend_question_keys": [
+   "kind"
   ]
  },
  "principal_fields": [
@@ -150,7 +218,8 @@
   "create": [
    "user_id",
    "name=",
-   "password="
+   "password=",
+   "must_change="
   ],
   "rename": [
    "user_id",
@@ -158,13 +227,21 @@
   ],
   "set_password": [
    "user_id",
-   "password"
+   "password",
+   "must_change="
   ],
   "set_status": [
    "user_id",
    "status"
   ],
   "remove": [
+   "user_id"
+  ],
+  "set_temporary_password": [
+   "user_id",
+   "password"
+  ],
+  "must_change_password": [
    "user_id"
   ]
  },
@@ -189,6 +266,34 @@
   ],
   "owner_of": [
    "root"
+  ]
+ },
+ "activity": {
+  "audit_keys": [
+   "ts",
+   "user_id",
+   "connection",
+   "connector",
+   "label",
+   "tool",
+   "level",
+   "kind",
+   "ok",
+   "args_keys"
+  ],
+  "usage_keys": [
+   "turns",
+   "tokens_in",
+   "tokens_out",
+   "cost_usd",
+   "estimated",
+   "plan_turns",
+   "unpriced_turns"
+  ],
+  "usage_account_keys": [
+   "days",
+   "total",
+   "last_used"
   ]
  }
 }

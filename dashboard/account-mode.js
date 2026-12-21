@@ -1,6 +1,6 @@
 /* account-mode.js - who is signed in on this browser: the owner, or another account (a member) (E2, 2026-12-17).
 
-   Javis Team lets the owner give other people their own sign-in. Their dashboard is the same page, held to what they
+   Javis Business lets the owner give other people their own sign-in. Their dashboard is the same page, held to what they
    were granted: the brain picker lists only their brains with no create, upload, delete, rename, export or reorder,
    the Account page is theirs (linked Telegram and Zalo chats, menu order), and the menu follows their own order.
    Every module that draws one of those asks here, once, instead of each reading /auth/status again.
@@ -37,6 +37,8 @@
     "POST /me/sessions/{session_id}/rename", "POST /me/sessions/{session_id}/delete", "GET /me/inbox",
     "POST /me/inbox/read", "GET /app-version", "GET /sw.js",
     "POST /me/avatar", "POST /me/avatar/remove", "GET /accounts/{user_id}/avatar",
+    "POST /me/password", "GET /me/background", "POST /me/background/cancel", "POST /me/background/switch",
+    "GET /me/customer-inbox", "GET /me/customer-inbox/{conv_id}/messages", "POST /me/customer-inbox/{conv_id}/reply",
     // public, used by the page
     "GET /", "GET /auth/status", "POST /auth/logout", "GET /brand-logo", "GET /brand-icon", "GET /brand-theme.css",
     "GET /favicon.ico", "GET /pet-icon", "GET /health", "GET /domain/auto",

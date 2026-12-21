@@ -188,10 +188,16 @@ def gate_repo(sid: str, brain: str, repo: Dict[str, Any], force: bool = False) -
                 _last_gate[key] = fp
             return None
         rec = github_repos.find(brain, repo["full_name"]) or {}
-        report = github_gate.run_gate(wt, _base(repo), checks_for(rec, wt))
+        report = github_gate.run_gate(wt, _base(repo), checks_for(rec, wt),
+                                      timeout_s=rec.get("check_timeout_s", github_gate.CHECK_TIMEOUT_S))
         report["full_name"] = repo["full_name"]
+        # A time limit says nothing about this revision. Allow the next attempt even
+        # when only the budget or machine load has changed.
         with _lock:
-            _last_gate[key] = fp
+            if any(r.get("timed_out") for r in report.get("failed", [])):
+                _last_gate.pop(key, None)
+            else:
+                _last_gate[key] = fp
         return report
     finally:
         with _lock:
@@ -641,6 +647,11 @@ async def _after_turn_repo(sid: str, brain: str, repo: Dict[str, Any], user_mess
         gate = dict(row.get("gate") or {})
         gate.pop("ship_failed", None)
         row = st().update(sid, fn, gate=gate)
+    if not report["ok"] and any(r.get("timed_out") for r in report.get("failed", [])):
+        reason = github_gate.summary(report)
+        st().update(sid, fn, exec="stuck", stuck_reason=reason)
+        await _say(sid, f"**{fn}**\n{reason}", False)
+        return report
     if not report["ok"]:
         head = await asyncio.to_thread(github_repos.git_out, ["rev-parse", "HEAD"], repo["worktree"])
         why = _c("Kiểm tra ở máy đỏ trước khi đẩy lên", "Local checks failed before push") if not report["secrets"] \
@@ -1792,6 +1803,9 @@ async def run_watcher() -> None:
             print(f"[github watcher] {type(e).__name__}: {e}")
         try:
             await retry_due()
+            from cloud_results import poll
+            from sessions import get_store
+            await asyncio.to_thread(poll, get_store())
         except Exception as e:  # noqa: BLE001
             print(f"[github retry] {type(e).__name__}: {e}")
         await asyncio.sleep(delay)

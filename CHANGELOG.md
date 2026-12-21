@@ -6,6 +6,136 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.782.0] - 2026-12-21
+### Thêm mới
+- **Thiết lập Cloud ngay trong chat GitHub.** Bấm Local rồi chọn Cloud. Javis kiểm tra tài khoản và dự án, hướng dẫn kết nối Codex hoặc Claude Code và giữ nguyên bản nháp. Không cần sửa Docker hay biến môi trường.
+
+## [0.781.2] - 2026-12-21
+### Cải thiện
+- **Chọn Cloud hoặc Local ngay trong chat GitHub.** Sau khi cập nhật, chọn một repo để thấy nơi chạy cạnh tên repo. Nếu chưa bật Cloud, Javis chọn sẵn Local. Không cần chỉnh Docker để hiện bộ chọn.
+### Sửa lỗi
+- **Chat GitHub trên Cloud.** Codex có thư mục Git trống để gửi và tiếp tục phiên. Claude Code kiểm tra đúng môi trường và dùng phiên riêng đã xác minh khi chạy trên hạ tầng của Anthropic.
+
+## [0.781.1] - 2026-12-21
+### Bảo mật
+- **Đăng xuất xong, trình duyệt không còn giữ lại nội dung chat.** Trước đây sau khi đăng xuất, trình duyệt vẫn có thể còn bản lưu của cuộc chat chính, mục tiêu đang đặt cho chat, tin vừa gõ chưa gửi xong và danh sách mã cuộc chat. Giờ tất cả được xoá cùng lúc, ở cả ba nút đăng xuất (cửa sổ Cài đặt, trang Tài khoản, màn hình đặt mật khẩu).
+- **Tab khác đang mở cũng thoát theo.** Nếu bạn mở Javis ở hai tab rồi đăng xuất ở một tab, tab còn lại tự tải lại về màn hình đăng nhập và không ghi lại cuộc chat vào trình duyệt nữa, kể cả khi có tin trả lời đến đúng lúc đó.
+
+## [0.781.0] - 2026-12-21
+### Thêm mới
+- **Chọn nơi chạy mã trong chat GitHub.** Khi bật tính năng thử nghiệm, bạn có thể chọn Local hoặc một kết nối Cloud đã xác minh. Phiên giữ nguyên repo, nhánh và model sau lần gửi đầu tiên.
+
+## [0.780.1] - 2026-12-21
+### Sửa lỗi
+- Khi tra tài liệu dài, chatbot ưu tiên trích phần có từ khóa khách hỏi. Các bảng giá lặp từ phổ biến ít lấn át kết quả khớp mã hàng hơn.
+
+## [0.780.0] - 2026-12-21
+### Thêm mới
+- **Chọn được OpenCode Go ở thẻ OpenAI Compatible.** Chọn OpenCode Go trong danh sách, dán API key là dùng được các model chạy định dạng OpenAI của gói Go (GLM, Kimi, DeepSeek...). Javis tự gửi header `x-opencode-session` mà OpenCode Go bắt buộc, mỗi cuộc hội thoại một mã riêng, nên không còn lỗi 400 MissingSessionID và không phải tự thêm header.
+
+## [0.779.1] - 2026-12-21
+### Sửa lỗi
+- **Bấm nhanh qua nhiều cộng sự không còn kéo theo yêu cầu thừa.** Sau bản 0.776.5, mỗi cộng sự vừa bấm lướt qua vẫn để lại một yêu cầu đọc trong lần mở hội thoại kế tiếp. Giờ lần mở kế tiếp chỉ đọc đúng hội thoại đang mở.
+### Bảo mật
+- **Đăng xuất thì trình duyệt xoá các hội thoại đã lưu tạm.** Trước đó, trên máy dùng chung, nút đăng xuất trong cửa sổ Cài đặt vẫn để lại bản sao hội thoại lưu trong trình duyệt, và cả hai nút đăng xuất (cửa sổ Cài đặt và trang Tài khoản) đều để lại các tin nhắn gần nhất của khung chat chính, cộng sự đang xem và hội thoại gần nhất của từng cộng sự. Giờ những thứ đó được xoá khi đăng xuất. Vài ghi nhớ nhỏ khác, như mục tiêu của hội thoại, vẫn còn lại. Dữ liệu trên máy chủ không đổi.
+
+## [0.779.0] - 2026-12-21
+### Thêm mới
+- Chọn giờ trực riêng cho từng ngày. Với tin riêng Messenger và Zalo OA ở chế độ AI, có thể cho bot trả lời ngoài giờ trực nếu khách chờ quá số phút đã chọn.
+- Hội thoại hiện ngày khi cuộn. Bàn với Agent mặc định lưu quy tắc cho riêng cuộc chat và phân biệt quyền chat riêng với quyền dạy bot trong nhóm.
+- Kết nối MCP trên máy cá nhân có thể dùng đường dẫn quay về ngắn cho từng máy chủ được chọn.
+### Sửa lỗi
+- Bot Messenger giữ thứ tự chữ và ảnh. Bot có thể gộp thêm tin mới trước khi gửi nếu lượt soạn chưa chạy công cụ.
+- Báo cáo có mã chống trùng ghi riêng kết quả từng kênh. Javis thử gửi lại một số báo cáo Telegram khi xác định được lỗi kết nối.
+- Zalo cá nhân có thể xử lý tin đến trễ sau khi kết nối lại. Cập nhật gói Pancake hội thoại lên 1.4.0 để phân biệt nhóm, nhân viên và tin tự động.
+- Antigravity tách quyền giữa các lượt và kiểm tra tài khoản còn hạn mức. Team giữ thêm ngữ cảnh và chọn mô hình phù hợp khi hết lượt.
+- Claude Code có thể kết thúc câu trả lời khi lệnh quá giờ tự chuyển xuống nền. Ollama Local thử đọc lại phản hồi trống sau khi gọi công cụ.
+
+## [0.778.0] - 2026-12-21
+### Cải thiện
+- **Giao diện không còn chậm theo việc nền.** Trên máy ít nhân (VPS 2 nhân chẳng hạn), khi nhiều engine và việc nền cùng chạy thì mỗi cú bấm trên giao diện phải xếp hàng chờ CPU, có lúc mở hội thoại bị lỗi. Giờ các engine (Claude Code, Codex, Grok, Antigravity), lệnh máy chúng chạy và script hẹn giờ tự nhường CPU cho máy chủ web. Việc nền gần như không chậm đi, vì chúng chỉ nhường đúng lúc giao diện cần. Có tác dụng trên Linux và macOS, với các tiến trình khởi động sau khi cập nhật. Engine trả lời trong cuộc gọi thoại giữ nguyên ưu tiên.
+
+## [0.777.1] - 2026-12-21
+### Sửa lỗi
+- Cài đặt chatbot đã ghi đúng phiên bản cần để lọc theo nhãn. Hãy cập nhật gói Pancake hội thoại lên 1.3.3 trở lên trước khi bật bộ lọc.
+
+## [0.777.0] - 2026-12-21
+### Thêm mới
+- Trong cài đặt chatbot, nhập tên nhãn để bot chỉ trả lời tin riêng Pancake có ít nhất một nhãn đã chọn. Để trống để trả lời như trước. Khi bật lọc, cần gói Pancake hội thoại 1.3.2 trở lên để bot đọc được nhãn.
+- Nghe lại tin thoại và xem video Messenger mới trong Hội thoại khi Javis tải được tệp. Có thể nghe cả khi chưa bật chuyển giọng nói thành chữ.
+- Gửi 2 đến 30 ảnh cùng lúc trong tin riêng Messenger. Khi Meta từ chối cách gửi theo cụm, Javis có thể chuyển sang gửi từng ảnh.
+
+## [0.776.5] - 2026-12-21
+### Sửa lỗi
+- **Trang Cộng sự không còn báo "Không mở được hội thoại" chỉ vì một lượt hỏi máy chủ hỏng.** Hội thoại đã nhớ của cộng sự vẫn hiện để đọc và nhắn tiếp, thay vì bị xoá trắng kèm câu báo lỗi.
+### Cải thiện
+- **Bấm đổi cộng sự nhẹ hơn hẳn với máy chủ.** Mỗi lần bấm trước đây kéo theo cả các hội thoại của cộng sự vừa rời đi (bấm nhanh liên tục có thể lên tới 40 lượt đọc một lần bấm). Giờ chỉ còn 5 đến 9 lượt, đúng của hội thoại đang mở.
+- **Sau khi tải lại trang, bấm vào cộng sự là thấy hội thoại ngay.** Javis nhớ hội thoại gần nhất của từng cộng sự ngay trong trình duyệt, kể cả Javis Core, nên không phải chờ hai lượt hỏi máy chủ nối tiếp nhau.
+
+## [0.776.4] - 2026-12-21
+### Bảo mật
+- **Lịch sử quy trình chỉ cho tài khoản xem lần chạy của brain nó được mở.** Tool `javis_workflow` giờ hỏi quyền brain của từng lần chạy: lần chạy ở brain khác hiện như id không có, danh sách của brain không được mở thì trống. Chủ máy vẫn xem mọi lần chạy như trước.
+- **Chatbot trả lời khách không còn dùng được `javis_workflow`.** Trước đây khách lạ có thể nhờ bot liệt kê và đọc các lần chạy quy trình của chủ trong brain của bot. Giờ tool này chỉ dành cho chủ máy.
+
+## [0.776.3] - 2026-12-21
+### Sửa lỗi
+- Khi bạn đổi ngôn ngữ ở tab khác rồi lưu các bước của quy trình, Javis giữ nguyên tên và mô tả trong cả hai ngôn ngữ.
+- Trợ lý nhập từ Agency Agents giữ vai trò bạn đã sửa. Telegram và công cụ quản lý dự án nhận cả tên gốc lẫn tên đã dịch.
+
+## [0.776.2] - 2026-12-21
+### Sửa lỗi
+- Bot giữ lại cả câu khi gặp dấu báo chủ có dấu tiếng Việt. Khi khách nhắn thêm lúc bot đang soạn, bot chỉ đọc trên các kênh dùng hàng chờ chung có thể trả lời gộp. Zalo cá nhân không hiện đang soạn khi bot chỉ thả cảm xúc.
+- Hội thoại hiện đủ ảnh trong tin gộp và thay mã nhãn dán, danh thiếp Zalo bằng lời dễ đọc. Tin thoại giữ bản chép lời và ẩn hướng dẫn nội bộ. Bàn với Agent dùng múi giờ đã chọn.
+- Javis xử lý nhanh hơn khi công cụ trả về một dòng rất dài.
+- Kiểm tra GitHub hết giờ sẽ chặn đẩy mã và báo lý do, không tự mở vòng sửa lỗi. Có thể đặt thời hạn riêng cho từng kho qua API.
+
+## [0.776.1] - 2026-12-21
+### Sửa lỗi
+- Các gói có bản dịch hiển thị tên trợ lý, vai trò, quy trình và hướng dẫn kết nối theo ngôn ngữ giao diện. Trợ lý dùng ngôn ngữ trả lời đã chọn khi nhận việc.
+
+## [0.776.0] - 2026-12-21
+### Thêm mới
+- **Link đặt mật khẩu gửi thẳng vào Telegram hay Zalo của chính người đó.** Gói quản lý người dùng giờ nhờ Javis gửi link mời hay link đặt lại mật khẩu vào chat riêng người đó đã gắn với bot của chủ, nên người bấm đặt lại không bao giờ thấy link. Không gửi được thì không tạo link nào và mật khẩu cũ còn nguyên.
+- **Gói có thể để lại thông báo trong chuông của một người.** Chỉ người đó thấy, chủ máy không thấy.
+### Sửa lỗi
+- **Kết quả việc nền của nhân viên giờ tới được Telegram hay Zalo đã gắn của họ.** Trước đây nó bị chặn vì chat đó không nằm trong danh sách của chủ, nên chỉ nằm trong chuông.
+
+## [0.775.0] - 2026-12-21
+### Thêm mới
+- **Nhật ký thao tác và mức dùng theo từng người** cho gói quản lý người dùng: ai gọi kết nối nào, lúc nào, được hay bị chặn, cùng số lượt, token và chi phí mỗi ngày. Không bao giờ có nội dung cuộc trò chuyện hay dữ liệu đã gửi.
+- **Chủ máy xem được cuộc trò chuyện của một người, chỉ để đọc**, ở trang `/view-as?id=<tài khoản>`. Không gửi, không sửa gì.
+- **Mỗi lần xem đều được ghi lại và người đó được báo**: một dòng trong Nhật ký bảo mật cho mỗi lần đọc, và một thông báo trong chuông của họ (tối đa một lần mỗi giờ), bằng ngôn ngữ của họ.
+
+## [0.774.1] - 2026-12-21
+### Sửa lỗi
+- **Mở Terminal trong Javis không còn làm treo cả máy chủ.** Trước đây việc mở shell chạy thẳng trên luồng chính của web và có thể kẹt vĩnh viễn khi một luồng khác đang giữ khoá đúng lúc đó: web không phản hồi, Docker báo unhealthy. Giờ shell được mở ở luồng riêng, theo cách không thể kẹt như vậy; Ctrl-C vẫn chạy như cũ.
+- **`javis-guard` tự khởi động lại Javis khi bị treo.** Container còn chạy nhưng unhealthy liên tục 2 phút là guard khởi động lại (tối đa một lần mỗi 15 phút). Máy cài từ trước cần Redeploy với file compose mới một lần để có guard mới.
+
+## [0.774.0] - 2026-12-21
+### Thêm mới
+- **Thành viên tự đặt việc nền.** Khi gói quản lý người dùng cho phép, người không phải chủ nhờ Javis trong chat đặt nhắc hẹn và việc một lần; ở mức cao hơn thì đặt cả việc lặp trong bộ não riêng của mình.
+- **Mục Việc nền của tôi** ở trang Tài khoản của thành viên: xem, bật tắt và huỷ đúng những việc của mình.
+### Bảo mật
+- Việc nền của thành viên luôn chạy dưới tên người đó, trên đúng đường chat bị giới hạn của họ: chỉ dùng các kết nối và mức được cấp, không có lệnh máy. Kết quả chỉ về khung chat của chính người đó (nơi nhận khác thì chỉ vào chuông của họ). Bị khoá, bị xoá hay bị rút quyền thì việc tự tạm dừng, không bao giờ chuyển sang chủ. Mỗi người tối đa 20 nhắc hẹn, 5 việc lặp, 20 việc chờ, một việc chạy một lúc, lặp thưa nhất 15 phút.
+- **Model và gói của ai:** việc nền của thành viên chạy bằng model chính họ chọn (nếu được cấp), không thì bằng model việc nền chủ đặt ở trang Models, và luôn tiêu khoá API hoặc gói đăng ký của chủ. Gói đăng ký (Claude, ChatGPT, Grok, Antigravity) dùng cho việc của nhiều người là kiểu dùng chung tài khoản mà điều khoản của gói có thể không cho phép; nên đặt model việc nền là một khoá API.
+
+## [0.773.0] - 2026-12-21
+### Thêm mới
+- **Tài khoản khác chủ có Hòm thư bot riêng.** Khi gói quản lý người dùng cho phép, một tài khoản thấy trang Chatbot chỉ với các bot được chia: bot ở mức Chỉ xem thì đọc hội thoại, bot ở mức Trả lời thì có ô nhắn cho khách. Tin trả lời ghi tên người gửi và không giành cuộc chat khỏi bot. Trong khung chat, `inbox_find` và `inbox_reply` của tài khoản đó cũng chỉ chạm đúng các bot này. Gói quản lý người dùng cũ chưa khai quyền hộp thư thì không có gì thay đổi.
+
+## [0.772.0] - 2026-12-21
+### Thêm mới
+- **Link mời đặt mật khẩu.** Người được mời mở link, tự chọn mật khẩu rồi vào thẳng Javis; không ai khác biết mật khẩu đó. Link dùng một lần, hết hạn sau 7 ngày, và cũng dùng để đặt lại mật khẩu đã quên.
+- **Mật khẩu tạm phải đổi ở lần đăng nhập đầu.** Đăng nhập bằng mật khẩu tạm thì Javis chỉ hiện màn "Đặt mật khẩu của bạn" cho tới khi người đó đặt mật khẩu riêng.
+- **Thành viên tự đổi mật khẩu** ở mục Bảo mật của trang Tài khoản.
+### Bảo mật
+- Mã trong link mời nằm sau dấu `#` nên không bao giờ đi tới máy chủ hay nhật ký; kho chỉ lưu dạng băm, link gắn với đúng tài khoản lúc tạo, khoá tài khoản là thu hồi link, mọi lỗi trả cùng một câu và số lần thử bị giới hạn. Đổi mật khẩu xong thì các phiên đăng nhập khác của tài khoản đó tự thoát.
+
+## [0.771.0] - 2026-12-21
+### Thêm mới
+- **Phần quản lý người dùng có thêm bốn câu hỏi quyền mới:** xem hay trả lời khách trong hộp thư của một tài khoản
+- **Gói cũ không bị ảnh hưởng.** Gói chỉ được hỏi các câu mới mà nó tự khai là trả lời được. Câu nó không khai thì
+
 ## [0.770.1] - 2026-12-21
 ### Bảo mật
 - **Sub Brain riêng của một người chỉ người đó và chủ máy mở được.** Trước đây tài khoản khác đọc được nếu được cấp

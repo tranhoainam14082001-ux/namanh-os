@@ -150,6 +150,104 @@ def test_new_member_default_is_separate_from_preferences(monkeypatch):
     assert localefmt.job_languages("newreader") == {"interface":"vi","output":"vi"}
     assert "ui_lang" not in user_prefs.get("anotherreader")
 
+
+def test_store_agent_and_workflow_language(monkeypatch):
+    prefs = {"ui_lang": "en"}
+    monkeypatch.setattr(localefmt, "_cau_hinh", lambda: prefs)
+    agents, workflows = main._agents_dir("brain"), main._workflows_dir("brain")
+    for folder in (agents, workflows):
+        folder.mkdir(parents=True, exist_ok=True)
+    (agents / "editor.md").write_text(
+        "---\nname: Biên tập\nname_en: Editor\nrole: Đọc bản thảo\nrole_en: Read drafts\n---\nReview.",
+        encoding="utf-8")
+    (agents / "planner.md").write_text(
+        "---\nname: Lập kế hoạch\nrole: Viết kế hoạch\nten_goc: Planner\n"
+        "nguon: msitarzewski/agency-agents/planner.md\ndescription: Draft plans\n---\nPlan.",
+        encoding="utf-8")
+    (workflows / "review.md").write_text(
+        "---\nname: Duyệt\nname_en: Review\ndescription: Đọc kỹ\ndescription_en: Read carefully\n---\n",
+        encoding="utf-8")
+
+    def entry(items, slug):
+        return next(i for i in items if i["slug"] == slug)
+
+    agent = entry(main.agents_index("brain", kem_prompt=False), "editor")
+    assert (agent["name"], agent["role"]) == ("Editor", "Read drafts")
+    imported = entry(main.agents_index("brain", kem_prompt=False), "planner")
+    assert (imported["name"], imported["role"]) == ("Planner", "Draft plans")
+    workflow = entry(main.workflows_index("brain"), "review")
+    assert (workflow["name"], workflow["description"]) == ("Review", "Read carefully")
+    asyncio.run(main.save_workflow("Review", "Read carefully", "[]", "active", "review", "brain", "Team"))
+    prefs.update(ui_lang="vi", output_language="en")
+    assert entry(main.agents_index("brain"), "editor")["name"] == "Biên tập"
+    assert entry(main.agents_index("brain"), "planner")["name"] == "Lập kế hoạch"
+    assert "**Editor**. Role: Read drafts" in main._agent_chat_prompt("brain", "editor")
+    workflow = entry(main.workflows_index("brain"), "review")
+    assert (workflow["name"], workflow["description"]) == ("Duyệt", "Đọc kỹ")
+    prefs.update(ui_lang="en")
+    asyncio.run(main.save_workflow("Custom", "Check", "[]", "active", "review", "brain", "Team"))
+    assert entry(main.workflows_index("brain"), "review")["name"] == "Custom"
+
+
+def test_workflow_save_after_locale_change(monkeypatch):
+    monkeypatch.setattr(localefmt, "_cau_hinh", lambda: {"ui_lang": "vi"})
+    folder = main._workflows_dir("brain")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "bilingual.md"
+    path.write_text("---\nname: Duyệt\nname_en: Review\ndescription: Đọc kỹ\ndescription_en: Read carefully\n---\n",
+                    encoding="utf-8")
+    # An English editor is still open after a second tab switches to Vietnamese.
+    asyncio.run(main.save_workflow("Review", "Read carefully", "[]", "active", "bilingual", "brain", "Team"))
+    data = main._read_md(path)[0]
+    assert (data["name"], data["description"]) == ("Duyệt", "Đọc kỹ")
+    assert (data["name_en"], data["description_en"]) == ("Review", "Read carefully")
+    # A deliberate rename to the original name is different from an untouched field.
+    asyncio.run(main.save_workflow("Duyệt", "Read carefully", "[]", "active", "bilingual", "brain", "Team",
+                                   initial_name="Review", initial_description="Read carefully"))
+    data = main._read_md(path)[0]
+    assert "name_en" not in data and data["description_en"] == "Read carefully"
+
+
+def test_imported_agent_custom_role_and_lookup(monkeypatch):
+    monkeypatch.setattr(localefmt, "_cau_hinh", lambda: {"ui_lang": "en"})
+    folder = main._agents_dir("brain")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "curator.md").write_text(
+        "---\nname: Người duyệt\nname_en: Curator Pro\nrole: Draft only. Never publish.\n"
+        "updated: 2026-10-01\nnguon: msitarzewski/agency-agents/curator.md\nten_goc: Curator\n"
+        "description: Publish posts\n---\nCheck the draft.", encoding="utf-8")
+    prompt = main._agent_chat_prompt("brain", "curator")
+    assert "Draft only. Never publish." in prompt and "Publish posts" not in prompt
+    for lang_code in ("en", "vi"):
+        monkeypatch.setattr(localefmt, "_cau_hinh", lambda: {"ui_lang": lang_code})
+        rows = main._tg_agent_rows("brain")
+        for label in ("Người duyệt", "Curator Pro"):
+            assert main._tg_agent_find(rows, label)[0]["slug"] == "curator"
+            kind, hits, rest = main._tg_agent_mention("@" + label + " check", rows)
+            assert kind == "agent" and hits[0]["slug"] == "curator" and rest == "check"
+            assert main._project_agent_find("brain", label)[0] == "curator"
+        rows.append({"slug": "another", "name": "Curator Pro"})
+        assert main._tg_agent_mention("@Curator Pro check", rows)[0] == "ambiguous"
+
+
+def test_agent_rename_to_translation(monkeypatch):
+    monkeypatch.setattr(localefmt, "_cau_hinh", lambda: {"ui_lang": "en"})
+    folder = main._agents_dir("brain")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "local-editor.md"
+    path.write_text("---\nname: Biên tập\nname_en: Copy editor\nrole: Đọc\nrole_en: Read\n---\nReview.",
+                    encoding="utf-8")
+    result = asyncio.run(main.save_agent(name="Copy editor", role="Read", slug="local-editor", prompt="Review.",
+                                         brain="brain", model="", model_provider="", skills="", group=None,
+                                         avatar_shape=None, avatar_palette=None, avatar_color=None, avatar_eye=None,
+                                         avatar_eye_color=None, avatar_eye_size=None, avatar_image=None, tags=None,
+                                         initial_name="Biên tập", initial_role="Đọc"))
+    assert result["ok"]
+    data = main._read_md(path)[0]
+    assert (data["name"], data["role"]) == ("Copy editor", "Read")
+    assert "name_en" not in data and "role_en" not in data
+
+
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))
