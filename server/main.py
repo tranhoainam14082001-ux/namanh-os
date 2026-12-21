@@ -145,6 +145,7 @@ import ops_index_watch   # keeps every brain's Javis/index.md current, cheaply
 import plugins_host   # hệ PLUGIN: thư mục Python thả vào, tự thêm tool/hook cho mọi engine qua hub
 import web_security   # chống CSRF-to-localhost + DNS-rebinding cho web API cục bộ
 import security_log   # account security log: sign-ins, account changes, outside edits (2026-11-09)
+import session_sockets  # an open WebSocket ends with the sign-in session that opened it (2026-12-21)
 import image_gen      # tạo ảnh bằng gói ChatGPT (OAuth) - Codex Responses + tool image_generation
 import media_gc       # dọn vùng cache media (attachments/ + inbox/) theo hạn tuổi + trần dung lượng
 import browser_downloads  # the Browser page's downloads in attachments/browser/ (kept out of media_gc)
@@ -193,6 +194,7 @@ import usage_index   # dashboard token: index log thô Claude+Codex + query summ
 import usage_parsers as up_parsers   # bảng giá + khớp model, dùng chung với indexer
 import usage_saving   # tiết kiệm đối chứng ngược, mốc sự kiện, dự báo, ngân sách
 import context_runtime   # Phase 0-8: trace + Registry/Resolver/Compiler + canary paths
+import release_feed      # the one scheduled check for new releases (release_feed.py)
 import install_ping      # daily install count: a turn starting is activity (install_ping.py)
 import turn_context      # who is talking in this turn, for tool hooks (`turn` in pre/post_tool_call)
 import identity          # which account a request or a dashboard turn belongs to
@@ -738,6 +740,14 @@ app.add_middleware(_NenTinh, minimum_size=1024)
 # Every WebSocket handshake passes the same Origin/Host rules as HTTP writes (web_security.ws_decision).
 # The http middlewares below never see websocket scopes, and the WS routes only check a session when a
 # password is set, so without this a web page could open /ws/terminal on a default local install.
+# A socket is checked at the handshake only, so one opened by a session that has since ended (sign-out, device
+# removed, password changed, account locked, expiry) is closed from here: see session_sockets. Added before the
+# guard, so it sits inside it and only follows handshakes the guard let through. With sign-in off nothing is
+# followed, and a watched socket is left alone if sign-in is turned off later.
+app.add_middleware(session_sockets.SessionSockets,
+                   session_key=lambda connection: _socket_session_key(connection),
+                   alive=lambda key: not cfgmod.gate_active() or cfgmod.session_key_alive(key))
+cfgmod.on_sessions_changed(session_sockets.poke)
 app.add_middleware(web_security.WebSocketGuard, gate_active=lambda: cfgmod.gate_active(),
                    network_request=lambda connection: _network_request(connection),
                    permit=lambda connection: _socket_permitted(connection))
@@ -9756,6 +9766,8 @@ async def connect_relogin(request: Request):
         return JSONResponse({"ok": False, "error": localefmt.chu("Thiếu id kết nối", "Missing connection id")}, status_code=400)
     done = mcp_store.forget_cred_dir_by_id(cid)
     mcp_client.pool.invalidate(cid)   # giết tiến trình con đang giữ token cũ trong RAM
+    import npx_cache
+    npx_cache.start_reset(cid)        # a person asked for a fresh start: no wait left over from failed starts
     mcp_hub.invalidate_cache()
     connect_health.forget(cid)
     return {"ok": True, "cleared": done,
@@ -13624,6 +13636,54 @@ async def save_agent(name: str = Form(...), role: str = Form(""), skills: str = 
 
     return await asyncio.to_thread(_luu)
 
+AGENT_COPY_DROP = ("system", "pinned")    # never carried to a copy: the system mark and the pin on the Partners page
+
+
+def _agent_copy_meta(meta: dict, src_slug: str, new_slug: str, new_name: str) -> dict:
+    """Frontmatter of a duplicated assistant (2026-12-21): everything the owner set on the original (role, skills,
+    documents, links, model, thinking level, tags, voice), under a new name and slug. The picture is written out so the
+    copy looks the same (a default picture is drawn from the slug, which differs)."""
+    out = {k: v for k, v in dict(meta or {}).items() if k not in AGENT_COPY_DROP}
+    if str(out.get("name_en") or "").strip():
+        out["name_en"] = f"{str(out['name_en']).strip()} (copy)"
+    out.update({"type": "agent", "name": new_name, "slug": new_slug, "updated": _today(),
+                "avatar": agent_avatar.for_agent(meta, src_slug)})
+    return out
+
+
+@app.post("/agents/duplicate")
+async def duplicate_agent(slug: str = Form(...), brain: str = Form("brain")):
+    """Make a copy of an assistant: same role, instructions, skills, documents, links, model and settings, a new name
+    ending in "(bản sao)" / "(copy)". Chats, memory, jobs and team memberships are NOT copied: the copy is a new
+    assistant with its own history. Javis Core cannot be duplicated."""
+    if not skill_router.valid_file_slug(slug):
+        return JSONResponse({"ok": False, "error": "slug không hợp lệ"}, status_code=400)
+    if javis_core.is_core_slug(slug):
+        return _core_refusal()
+
+    def _copy():
+        with _AGENT_META_LOCK:
+            src = _agent_read_file(brain, slug)     # F1b: an inherited assistant can be copied into the sub brain
+            if not src:
+                return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
+            meta, body = _read_md(src)
+            base_name = str((meta or {}).get("name") or slug).strip() or slug
+            new_name = f"{base_name} {localefmt.chu('(bản sao)', '(copy)')}"
+            base_slug = _ascii_slug(new_name) or f"{slug}-copy"
+            new_slug, n = base_slug, 2
+            while (javis_core.is_core_slug(new_slug) or (_agents_dir(brain) / f"{new_slug}.md").is_file()
+                   or _inherited_agent_file(brain, new_slug) is not None):
+                new_slug, n = f"{base_slug}-{n}", n + 1
+            if n > 2:
+                new_name = f"{new_name} {n - 1}"
+            path = _agents_dir(brain) / f"{new_slug}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _write_md(path, _agent_copy_meta(meta, slug, new_slug, new_name), body)
+            return {"ok": True, "slug": new_slug, "name": new_name}
+
+    return await asyncio.to_thread(_copy)
+
+
 @app.post("/agents/delete")
 async def delete_agent(slug: str = Form(...), brain: str = Form("brain")):
     # slug ghép thẳng vào tên file: phải hợp lệ, không thì `../x` xoá được file ngoài thư mục agents.
@@ -15467,6 +15527,39 @@ async def share_list(brain: str = Query("")):
                                    "ten": t, "slug": b.get("slug") or "", "url": share_store.public_path(b),
                                    "token_url": "/s/" + b["token"], "stats": share_stats.summary(b["token"])}
                                   for b, t in zip(ds, ten)]}
+
+
+@app.get("/share/others")
+def share_others():
+    """What plugins shared with other people (share_sources.py), for the Sharing page next to the public links.
+    Plain `def`: loading the plugins and asking each source may block."""
+    import plugins_host
+    import share_sources
+    try:
+        plugins_host.ensure_shared_loaded()
+    except Exception as e:  # noqa: BLE001 - the sources already registered are still listed
+        print(f"[share] loading plugins failed: {type(e).__name__}: {e}", file=sys.stderr)
+    got = share_sources.collect()
+    try:
+        words = plugins_host.share_strings(x["slug"] for x in got["sources"])
+    except Exception as e:  # noqa: BLE001 - without them the labels show as the plugin wrote them
+        print(f"[share] plugin strings: {type(e).__name__}: {e}", file=sys.stderr)
+        words = {}
+    return {"ok": True, **got, "strings": words}
+
+
+@app.post("/share/others/revoke")
+def share_others_revoke(body: dict = Body(...)):
+    """Stop sharing one item of a plugin's source. Plain `def` for the same reason as /share/others."""
+    import plugins_host
+    import share_sources
+    try:
+        plugins_host.ensure_shared_loaded()   # right after a restart no source is registered yet
+    except Exception as e:  # noqa: BLE001
+        print(f"[share] loading plugins failed: {type(e).__name__}: {e}", file=sys.stderr)
+    ok = share_sources.revoke(str(body.get("source") or ""), str(body.get("id") or ""))
+    return {"ok": ok} if ok else JSONResponse({"ok": False, "error": localefmt.chu(
+        "Không thu hồi được, thử lại sau.", "Could not revoke it, try again later.")}, status_code=409)
 
 
 # 2026-11-13: the four public routes below are plain `def`, so FastAPI runs them on a worker thread. Each one looks
@@ -22037,7 +22130,8 @@ async def config():
 # Phiên bản + cập nhật trong UI
 # ============================================
 # Release files (VERSION, CHANGELOG, ANNOUNCEMENTS) come from git.javisos.com, which serves the main branch from
-# GitHub, GitLab or the Cloudflare R2 copy, whichever answers first (0.685.0).
+# GitHub, GitLab or the Cloudflare R2 copy, whichever answers first (0.685.0). Since 2026-12-21 only release_feed.py
+# downloads them, on its six-hour schedule; RELEASE_RAW is left for the one file the Update button reads.
 RELEASE_RAW = "https://raw.githubusercontent.com/tranhoainam14082001-ux/namanh-os/main"
 _UPDATE_TASKS = set()   # giữ ref mạnh cho asyncio.create_task (tránh GC nuốt mất task)
 
@@ -22129,33 +22223,52 @@ async def _watchtower_ly_do() -> str:
                 pass
 
 
-async def _latest_remote_version(cur: str = ""):
-    """(bản mới nhất trên nhánh main, lỗi | None), lấy số LỚN HƠN giữa hai nguồn.
+def _release_feed_names() -> list:
+    """The release files kept next to VERSION: the changelog, its translations in this install, and the news."""
+    names = ["CHANGELOG.md", "ANNOUNCEMENTS.json"]
+    try:
+        names += sorted(p.name for p in PROJECT_ROOT.glob("CHANGELOG.*.md"))
+    except OSError:
+        pass
+    return names
 
-    Vì sao hai nguồn (0.64.69): raw.githubusercontent.com đệm MỖI FILE riêng 5 phút
-    (Cache-Control max-age=300, thêm ?query cũng không lách được: đã thử, vẫn HIT). Ngay sau
-    một lần phát hành, VERSION có thể còn số cũ trong khi CHANGELOG.md đã mới, hoặc ngược lại.
-    Chủ dự án gặp đúng cảnh đó 27/09: khung trên báo "đang dùng bản mới nhất (v0.64.66)",
-    danh sách bên dưới lại báo "Có bản mới: v0.64.67", và không có nút cập nhật.
-    Nhật ký đã có cache 10 phút riêng (_cl_remote_releases); VERSION chưa thấy bản mới mà cache
-    đó đã cũ hơn một phút thì tải lại, để bấm "Kiểm tra lại" không phải chờ hết 10 phút.
+
+async def _release_feed_check(reason: str) -> bool:
+    """One gated request to the release address (release_feed.py): "manual" is the Check again button."""
+    return await release_feed.check(reason, _read_version(), _release_feed_names())
+
+
+@app.on_event("startup")
+async def _release_feed_on_start():
+    """The only schedule that asks git.javisos.com for VERSION (release_feed.py, 2026-12-21): once after start, then
+    every six hours plus a random part. Routes below only read what that check kept on disk."""
+    task = asyncio.create_task(release_feed.run_forever(_read_version, _release_feed_names))
+    _UPDATE_TASKS.add(task)
+    task.add_done_callback(_UPDATE_TASKS.discard)
+
+
+@app.on_event("startup")
+async def _full_clone_on_start():
+    """A blob-less install downloads the rest of its history once (full_clone.py, 2026-12-21), so git stops asking
+    the release host for old file contents one commit at a time."""
+    import full_clone
+    task = asyncio.create_task(full_clone.run_after_start())
+    _UPDATE_TASKS.add(task)
+    task.add_done_callback(_UPDATE_TASKS.discard)
+
+
+async def _latest_remote_version(cur: str = ""):
+    """(newest release on the main branch, error | None): the larger of VERSION and the changelog's top entry.
+
+    Reads only what release_feed.py kept on disk; it never reaches the network (2026-12-21: this function used to
+    download VERSION on every call, and the whole CHANGELOG.md again once a minute, which is how two machines asked
+    for VERSION 13,700 times in a day). Two sources since 0.64.69, because one of the two files can be a release
+    behind the other for a few minutes after a release.
     """
-    latest, err = None, None
+    latest = release_feed.latest() or None
+    err = None if latest else (release_feed.error() or None)
     try:
-        import httpx
-        url = f"{RELEASE_RAW}/VERSION"
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(url)
-            if r.status_code == 200:
-                latest = (r.text or "").strip() or None
-            else:
-                err = localefmt.chu(f"VERSION chưa có trên nhánh main (HTTP {r.status_code})",
-                                    f"VERSION is not on the main branch yet (HTTP {r.status_code})")
-    except Exception as e:
-        err = f"{type(e).__name__}: {e}"
-    try:
-        cu = time.monotonic() - (_CL_REMOTE.get("at") or 0) > 60
-        rels, _ = await _cl_remote_releases(refresh=bool(cu and not _ver_newer(latest, cur)))
+        rels, _ = await _cl_remote_releases()
         ban = [r.get("version") for r in (rels or []) if _ver_tuple(r.get("version"))]
         top = max(ban, key=_ver_tuple) if ban else None
         if top and (not latest or _ver_newer(top, latest)):
@@ -22834,7 +22947,8 @@ def _release_plain(value: str) -> str:
 
 
 async def _load_community_announcements():
-    """Local làm fallback; bản trên GitHub main ghi đè cùng id để phát tin không cần release."""
+    """The install's own ANNOUNCEMENTS.json, overlaid by the copy release_feed.py kept from the newest release (same
+    id wins). No network here: the file is downloaded only when VERSION changes."""
     by_id, err = {}, None
     local_path = PROJECT_ROOT / "ANNOUNCEMENTS.json"
     try:
@@ -22844,15 +22958,9 @@ async def _load_community_announcements():
     except Exception:
         pass
     try:
-        import httpx
-        url = f"{RELEASE_RAW}/ANNOUNCEMENTS.json"
-        async with httpx.AsyncClient(timeout=8) as client:
-            response = await client.get(url)
-            if response.status_code == 200:
-                for item in _parse_announcements(response.text):
-                    by_id[item["id"]] = item
-            else:
-                err = f"HTTP {response.status_code}"
+        kept = await asyncio.to_thread(release_feed.text, "ANNOUNCEMENTS.json")
+        for item in _parse_announcements(kept) if kept else []:
+            by_id[item["id"]] = item
     except Exception as e:
         err = type(e).__name__
     return list(by_id.values()), err
@@ -22869,9 +22977,8 @@ async def _load_community_announcements():
 #
 # Ba lớp, mỗi lớp chặn một thứ đắt riêng:
 _CL_LOCAL = {"sig": None, "releases": []}      # parse file cục bộ, khoá theo mtime+size
-_CL_REMOTE = {"at": 0.0, "releases": [], "err": None}   # bản GitHub, TTL 10 phút
+_CL_REMOTE = {"at": 0.0, "stamp": None, "releases": [], "err": None}   # the newest release's copy kept by release_feed.py
 _CL_MERGED = {"key": None, "data": None}       # bản đã gộp + xếp hạng + đánh dấu installed
-_CL_REMOTE_TTL = 600
 
 
 def _cl_local_releases():
@@ -22898,30 +23005,25 @@ def _cl_local_releases():
 
 
 async def _cl_remote_releases(refresh: bool = False):
-    """Nhật ký trên nhánh main của GitHub (để nêu cả bản CHƯA cài). Cache 10 phút.
+    """The changelog of the newest release, to list versions NOT installed yet. Parsed from the copy release_feed.py
+    keeps on disk, again only when that copy changes. `refresh` (the Check again button) asks release_feed for one
+    early check, which it grants at most once per `release_feed.MANUAL_GAP`.
 
-    Hỏng mạng thì GIỮ bản cũ đã tải được thay vì trả rỗng: mất mạng năm phút không phải lý do
-    để danh sách phiên bản mới biến mất khỏi trang.
+    A failed check keeps the copy already on disk: five minutes without a network is no reason for the list of new
+    versions to leave the page.
     """
-    now = time.monotonic()
-    if not refresh and _CL_REMOTE["releases"] and now - _CL_REMOTE["at"] < _CL_REMOTE_TTL:
-        return _CL_REMOTE["releases"], _CL_REMOTE["err"]
-    err = None
-    try:
-        import httpx
-        url = f"{RELEASE_RAW}/CHANGELOG.md"
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(url)
-        if r.status_code == 200:
-            rel = await asyncio.to_thread(_parse_changelog, r.text)
-            _CL_REMOTE.update({"at": now, "releases": rel, "err": None})
-            return rel, None
-        err = f"HTTP {r.status_code}"
-    except Exception as e:
-        err = type(e).__name__
-    # Thất bại: lùi mốc thời gian lại để lượt sau thử lại sớm, nhưng vẫn trả bản cũ.
+    if refresh:
+        await _release_feed_check("manual")
+    stamp = await asyncio.to_thread(release_feed.stamp, "CHANGELOG.md")
+    err = release_feed.error() or None
+    if stamp is None:
+        return _CL_REMOTE["releases"], err
+    if _CL_REMOTE.get("stamp") != stamp:
+        md = await asyncio.to_thread(release_feed.text, "CHANGELOG.md")
+        if md is not None:
+            rel = await asyncio.to_thread(_parse_changelog, md)
+            _CL_REMOTE.update({"at": time.monotonic(), "stamp": stamp, "releases": rel})
     _CL_REMOTE["err"] = err
-    _CL_REMOTE["at"] = now - _CL_REMOTE_TTL + 30
     return _CL_REMOTE["releases"], err
 
 
@@ -22960,7 +23062,7 @@ async def changelog_full(refresh: bool = False):
 # SAU khi gộp và cắt trang, theo ngôn ngữ của thiết bị đang xem, nên ba lớp cache ở trên giữ
 # nguyên một bản tiếng Việt duy nhất; phiên bản chưa có bản dịch thì hiện bản gốc.
 _CL_DICH_LOCAL: dict = {}    # mã -> {"sig":…, "map":{version: release}}
-_CL_DICH_REMOTE: dict = {}   # mã -> {"at":…, "map":{…}}
+_CL_DICH_REMOTE: dict = {}   # mã -> {"stamp":…, "map":{…}}
 
 
 def _cl_dich_local(ma: str) -> dict:
@@ -22982,24 +23084,17 @@ def _cl_dich_local(ma: str) -> dict:
 
 
 async def _cl_dich_remote(ma: str, refresh: bool = False) -> dict:
-    """Bản dịch trên GitHub, để phiên bản CHƯA cài cũng hiện đúng ngôn ngữ. Cache như bản gốc;
-    hỏng mạng thì giữ bản đã có (thiếu thì chỉ là hiện bản tiếng Việt, không sao)."""
-    now = time.monotonic()
-    c = _CL_DICH_REMOTE.get(ma) or {"at": 0.0, "map": {}}
-    if not refresh and c["map"] and now - c["at"] < _CL_REMOTE_TTL:
+    """The translated changelog of the newest release, so a version NOT installed yet reads in the right language.
+    From the copy release_feed.py keeps; no copy only means the original text is shown."""
+    stamp = await asyncio.to_thread(release_feed.stamp, f"CHANGELOG.{ma}.md")
+    c = _CL_DICH_REMOTE.get(ma) or {"stamp": None, "map": {}}
+    if stamp is None or c.get("stamp") == stamp:
         return c["map"]
-    try:
-        import httpx
-        url = f"{RELEASE_RAW}/CHANGELOG.{ma}.md"
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(url)
-        if r.status_code == 200:
-            rel = await asyncio.to_thread(_parse_changelog, r.text)
-            c = {"at": now, "map": {x["version"]: x for x in rel}}
-        else:
-            c = {"at": now - _CL_REMOTE_TTL + 300, "map": c["map"]}
-    except Exception:
-        c = {"at": now - _CL_REMOTE_TTL + 30, "map": c["map"]}
+    md = await asyncio.to_thread(release_feed.text, f"CHANGELOG.{ma}.md")
+    if md is None:
+        return c["map"]
+    rel = await asyncio.to_thread(_parse_changelog, md)
+    c = {"stamp": stamp, "map": {x["version"]: x for x in rel}}
     _CL_DICH_REMOTE[ma] = c
     return c["map"]
 
@@ -25249,6 +25344,14 @@ def _socket_principal(ws) -> "identity.Principal":
     if who:
         return identity.user(who, "session")
     return identity.NOBODY if cfgmod.gate_active() else identity.owner("local")
+
+
+def _socket_session_key(connection) -> str:
+    """The session a socket handshake carries, as the store key session_sockets follows it by. "" when sign-in is
+    off or the cookie is not a live session: such a connection is not followed."""
+    if not cfgmod.gate_active():
+        return ""
+    return cfgmod.live_session_key(connection.cookies.get(cfgmod.session_cookie_name(), ""))
 
 
 def _socket_permitted(connection) -> bool:
@@ -29509,11 +29612,6 @@ async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Quer
         return
 
     q = phien.gan()
-    await ws.send_text(json.dumps({
-        "type": "hello", "session": phien.id, "che_do": phien.che_do,
-        "shell": Path(phien.argv[0]).name if phien.argv else "", "cwd": phien.cwd,
-        "song": phien.song(),
-    }))
 
     async def bom_ra():
         """Một chiều: hàng đợi của phiên -> trình duyệt.
@@ -29548,8 +29646,17 @@ async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Quer
         except Exception:
             pass
 
-    bom = asyncio.create_task(bom_ra_an_toan())
+    bom = None
     try:
+        # Inside the try since 2026-12-21: a page that left before this first send made it raise past the `finally`
+        # below, the viewer stayed attached for good, and the reaper never closed that shell (it only closes one
+        # nobody watches). Four of those filled every terminal slot until the server restarted.
+        await ws.send_text(json.dumps({
+            "type": "hello", "session": phien.id, "che_do": phien.che_do,
+            "shell": Path(phien.argv[0]).name if phien.argv else "", "cwd": phien.cwd,
+            "song": phien.song(),
+        }))
+        bom = asyncio.create_task(bom_ra_an_toan())
         while True:
             raw = await ws.receive_text()
             try:
@@ -29568,7 +29675,8 @@ async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Quer
     except Exception:
         pass
     finally:
-        bom.cancel()
+        if bom is not None:
+            bom.cancel()
         # CHỈ gỡ người xem: shell chạy tiếp để đổi trang/F5 không giết mất việc đang chạy.
         # Không ai quay lại trong terminal.REAP_GIAY thì vòng dọn sẽ đóng nó.
         phien.go_ra(q)
@@ -39139,6 +39247,7 @@ import team_api  # noqa: E402
 import team_runner  # noqa: E402
 import team_engine  # noqa: E402
 import team_gate  # noqa: E402
+import team_router  # noqa: E402
 
 
 def _team_recall_block(root, agent_key, query) -> str:
@@ -39743,7 +39852,9 @@ def _team_engine_for(team, agent_key, role):
                 eng = await asyncio.to_thread(_build_tools, req["system"], tag, str(req.get("team_gate") or ""))
             else:
                 eng = await asyncio.to_thread(_build, req["system"], tag)
-            prompt = _team_reasoning(eng, _team_turn_level(info, used, settings), req["prompt"], prov)
+            # 2026-12-21: a message the team router found easy runs below the member's own level (team_router.level).
+            level = team_router.level(_team_turn_level(info, used, settings), str(req.get("effort") or ""))
+            prompt = _team_reasoning(eng, level, req["prompt"], prov)
             if tools_on:
                 # The tool spec can differ from the text one (Grok Build, Antigravity run tool turns): mark the real engine.
                 await req["engine_started"](used["provider"], used["model"])
@@ -40085,6 +40196,37 @@ async def _agent_judge_ask(prompt: str, purpose: str = "", started=None) -> str:
             final = ev.get("content", "") or ""
         elif ev.get("type") == "error":
             raise RuntimeError(str(ev.get("content") or "lỗi engine")[:200])
+    return final
+
+
+async def _team_router_ask(team, prompt: str) -> str:
+    """The team router's one call (team_router.py, 2026-12-21): who answers a message that names nobody. Same engine
+    as the judge: the background model the owner chose on the Models page, text only, empty folder, no MCP, every tool
+    refused (the prompt holds chat text). Runs at the lowest thinking level the engine takes. Any failure raises and
+    the runner falls back to the leader answering."""
+    if os.environ.get("JAVIS_NO_REAL_JUDGE_ENGINE") == "1":
+        raise agent_judge.EngineUnavailable("JAVIS_NO_REAL_JUDGE_ENGINE: no real router engine")
+    cli = _reply_policy_sandbox_engine("You route messages in a team of assistants. Answer only with the JSON object "
+                                       "you are asked for, nothing before or after it.", "team-router",
+                                       cwd_name="team_router_cwd")
+    base = cli
+    cli = aux_engine.strip_tools(_aux_swap(cli, mode="suggest", tag="team-router"), base)
+    if not cli.is_available():
+        raise agent_judge.EngineUnavailable("the background model is not ready (see the Models page)")
+    try:
+        prov = str((aux_engine.read_spec() or {}).get("provider") or "")
+    except Exception:  # noqa: BLE001
+        prov = ""
+    try:
+        prompt = _team_reasoning(cli, "low", prompt, prov)
+    except Exception:  # noqa: BLE001 - an engine without levels runs at its default
+        pass
+    final = ""
+    async for ev in cli.query(prompt):
+        if ev.get("type") == "final":
+            final = ev.get("content", "") or ""
+        elif ev.get("type") == "error":
+            raise RuntimeError(str(ev.get("content") or "engine error")[:200])
     return final
 
 
@@ -40557,7 +40699,7 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     admin=_TeamAdmin(),
     owner_name=lambda: ((cfgmod.read_settings().get("auth") or {}).get("username") or ""),
     ceiling=_team_ceiling, projector=_feedback_projector, judge=lambda: _agent_judge(),
-    learning=_team_learning,
+    learning=_team_learning, router=_team_router_ask,
     contrib_reader=lambda ref: _team_contrib_reader(ref), attach=_team_attach, docs_block=_team_docs_block,
     recall_block=lambda brain_id, agent_key, query: _team_recall_block(brain_id, agent_key, query),
     describe=_team_describe, mandate_deps=lambda: _MandateDeps(),

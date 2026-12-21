@@ -8,6 +8,44 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.785.0] - 2026-12-22
+### Improved
+- **The Share links page is now the Sharing page, in the Work group.** Everything shared with other people sits in one place. Each row says whom it is shared with (a public link says "Anyone with the link") and can be revoked right there.
+### Added
+- **A plugin can show what it shared with a team or a person on the Sharing page.** A plugin that ships with Javis or comes in an installed pack calls `ctx.register_share_source`; each kind gets its own filter chip and Revoke button.
+
+## [0.784.0] - 2026-12-21
+### Added
+- **Duplicate an assistant.** The settings of an assistant (Partners page) now have a `Duplicate` button: one press makes a new assistant with the same role, instructions, skills, documents, links, model, thinking level, tags and picture, named with "(copy)". Chats, memory and team memberships are not copied. Javis Core cannot be duplicated.
+
+## [0.783.1] - 2026-12-21
+### Fixed
+- **The terminal no longer keeps a shell nobody watches forever.** If the terminal page closed right as it opened, the shell on the server was never cleaned up, and four of those used up every terminal slot. It is now cleaned up after 30 minutes like any abandoned shell.
+- **The built-in browser always stops when left idle.** When restoring tabs failed during start-up, Chromium kept running and holding memory with no idle timer.
+### Security
+- **When a sign-in session ends, its open connections close too.** After you signed out, removed a device, changed the password, locked an account or the session expired, a tab that was already open could keep chatting, typing in the terminal and driving the browser. The server now closes those connections at once, and that tab returns to the sign-in screen within a few seconds.
+- **Other devices and running work are not affected.** The device that changes the password reconnects by itself within a few seconds without signing in again, and a chat turn in progress still finishes and saves its result, as when you close a tab.
+
+## [0.783.0] - 2026-12-21
+### Improved
+- **Team chat: one member answers each message, and only that member reads the context.** A message that names nobody now goes through the leader's router: one small call on the background model that reads only the new message, the last few messages and the member list, then picks exactly one member. Before, the leader always answered with the whole context and other members could then join in.
+- **Easy messages think less.** The router rates each message: a "thank you" runs at a low thinking level, a planning request runs at the member's own level. The level only goes down, never above what is set for the member.
+- **Naming a member (@) skips the router.** The message goes straight to that member as before. If the router fails or is slow, the leader answers as it used to, so no answer is lost.
+
+## [0.782.3] - 2026-12-21
+### Improved
+- **Partner cards are tidier, with no row of tag chips under the name.** To see one tag, pick it in the "All agents" filter above the list. The full tag list still shows when you hover a card and in its (i) panel.
+
+## [0.782.2] - 2026-12-21
+### Fixed
+- **Desktop installs no longer fetch their history from the release server piece by piece.** The Windows and macOS installers download Javis in a compact form, so every look at the change history meant thousands of small downloads. Javis now downloads the missing part once (about 100 MB, in the background a few minutes after it starts) and does not need to ask the server again. Docker installs are not affected.
+
+## [0.782.1] - 2026-12-21
+### Fixed
+- **Javis no longer keeps asking the release server.** The newest version number is asked once every six hours (each machine at a slightly different time) and once when Javis starts, and the answer is kept on the machine. Before, every page load asked again, and some machines asked thousands of times a day.
+- **The changelog and community news download only when a new release is out.** The Update page and the news bell read the kept copy, so they open faster. A new community post now arrives with the next release. The `Check again` button can still ask early, at most once every 10 minutes.
+- **A connection that fails to start no longer downloads its package every 20 seconds.** For connections run through `npx` (such as Zalo), automatic retries now spread out: 1 minute, 5 minutes, 30 minutes, then 6 hours. Pressing test, saving the connection or signing in again retries at once.
+
 ## [0.782.0] - 2026-12-21
 ### Added
 - **Set up Cloud in GitHub chat.** Click Local and choose Cloud. Javis checks the account and project, guides you through connecting Codex or Claude Code and keeps your draft intact. No Docker or environment changes are required.

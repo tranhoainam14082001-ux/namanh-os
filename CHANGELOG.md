@@ -6,6 +6,44 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.785.0] - 2026-12-22
+### Cải thiện
+- **Trang Link chia sẻ thành trang Chia sẻ, nằm trong nhóm Làm việc.** Mọi thứ đã chia cho người khác ở một chỗ. Mỗi dòng ghi chia cho ai (link công khai ghi "Ai có link") và thu hồi ngay trên dòng.
+### Thêm mới
+- **Plugin hiện được thứ mình đã chia cho team hay một người trên trang Chia sẻ.** Plugin đi kèm Javis hoặc thuộc gói đã cài gọi `ctx.register_share_source`; mỗi loại có ô lọc riêng và nút thu hồi.
+
+## [0.784.0] - 2026-12-21
+### Thêm mới
+- **Nhân bản cộng sự.** Trong phần cài đặt của một cộng sự (trang Cộng sự) có nút `Nhân bản`: bấm một lần là có một cộng sự mới cùng vai trò, lời nhắc, kỹ năng, tài liệu, link, model, mức suy luận, tag và hình đại diện, tên kèm "(bản sao)". Lịch sử chat, trí nhớ và các nhóm đang tham gia không sao chép theo. Javis Core không nhân bản được.
+
+## [0.783.1] - 2026-12-21
+### Sửa lỗi
+- **Terminal không còn giữ mãi một shell không ai xem.** Trang terminal đóng ngay lúc vừa mở thì shell phía máy chủ không bao giờ được dọn, bốn lần là hết chỗ mở terminal. Giờ nó được dọn sau 30 phút như mọi shell bỏ không.
+- **Trình duyệt trong Javis luôn tự tắt khi bỏ không.** Khi bước khôi phục tab bị lỗi lúc khởi động, Chromium vẫn chạy và chiếm RAM mà không có hẹn giờ tự tắt.
+### Bảo mật
+- **Hết phiên đăng nhập là kết nối đang mở cũng đóng theo.** Sau khi bạn đăng xuất, gỡ một thiết bị, đổi mật khẩu, khoá một tài khoản hoặc phiên hết hạn, một tab đang mở sẵn trước đây vẫn chat, gõ terminal và điều khiển trình duyệt được tiếp. Giờ máy chủ đóng ngay các kết nối đó và tab ấy về màn hình đăng nhập sau vài giây.
+- **Thiết bị khác và việc đang chạy không bị ảnh hưởng.** Máy vừa đổi mật khẩu tự nối lại sau vài giây mà không phải đăng nhập lại, còn lượt chat đang chạy dở vẫn chạy nốt và lưu kết quả như khi bạn đóng tab.
+
+## [0.783.0] - 2026-12-21
+### Cải thiện
+- **Chat Team: mỗi tin chỉ một cộng sự trả lời, và chỉ người đó đọc ngữ cảnh.** Tin không gọi tên ai giờ đi qua bộ chia việc của trưởng nhóm: một lượt gọi nhỏ trên model việc nền, chỉ đọc tin mới, vài tin gần nhất và danh sách thành viên, rồi chọn đúng một cộng sự. Trước đây trưởng nhóm luôn trả lời bằng toàn bộ ngữ cảnh, sau đó các cộng sự khác còn có thể nhảy vào thêm.
+- **Tin dễ thì suy luận ít.** Bộ chia việc đánh giá tin dễ hay khó: câu như "cảm ơn em" chạy ở mức suy luận thấp, việc như lên kế hoạch chạy ở mức của chính cộng sự. Mức này chỉ hạ xuống, không bao giờ vượt mức đã đặt cho cộng sự.
+- **Gọi tên thẳng (@) thì bỏ qua bộ chia.** Tin đi thẳng tới cộng sự được gọi như cũ. Bộ chia việc lỗi hay chậm thì trưởng nhóm trả lời như trước, không mất câu trả lời.
+
+## [0.782.3] - 2026-12-21
+### Cải thiện
+- **Thẻ cộng sự gọn hơn, không còn hàng chip tag dưới tên.** Muốn xem theo tag thì chọn tag ở ô lọc "Tất cả cộng sự" phía trên. Đủ tên tag vẫn đọc được khi rê chuột vào thẻ và trong nút (i).
+
+## [0.782.2] - 2026-12-21
+### Sửa lỗi
+- **Bản cài trên máy tính không còn tải lẻ từng phần lịch sử từ máy chủ phát hành.** Bộ cài Windows và macOS tải Javis ở dạng gọn, nên mỗi lần xem lại lịch sử thay đổi là hàng nghìn lượt tải nhỏ. Giờ Javis tự tải nốt phần còn thiếu một lần duy nhất (khoảng 100 MB, chạy ngầm vài phút sau khi khởi động), sau đó không cần hỏi máy chủ nữa. Bản Docker không bị ảnh hưởng.
+
+## [0.782.1] - 2026-12-21
+### Sửa lỗi
+- **Javis không còn hỏi máy chủ phát hành liên tục.** Số phiên bản mới chỉ được hỏi 6 tiếng một lần (mỗi máy lệch nhau một chút) và một lần khi Javis khởi động, kết quả lưu lại trên máy. Trước đây mỗi lần mở trang là một lần hỏi, có máy hỏi hàng nghìn lần một ngày.
+- **Nhật ký cập nhật và tin cộng đồng chỉ tải khi có bản mới.** Trang Cập nhật và chuông tin tức đọc bản đã lưu nên mở nhanh hơn. Tin cộng đồng mới sẽ tới máy cùng bản phát hành kế tiếp. Nút `Kiểm tra lại` vẫn hỏi sớm được, cách nhau ít nhất 10 phút.
+- **Kết nối khởi động hỏng không còn tải lại gói mỗi 20 giây.** Kết nối chạy bằng `npx` (như Zalo) hỏng thì các lần thử tự động giãn ra: 1 phút, 5 phút, 30 phút, rồi 6 tiếng. Bấm kiểm tra, lưu lại kết nối hoặc đăng nhập lại là thử ngay.
+
 ## [0.782.0] - 2026-12-21
 ### Thêm mới
 - **Thiết lập Cloud ngay trong chat GitHub.** Bấm Local rồi chọn Cloud. Javis kiểm tra tài khoản và dự án, hướng dẫn kết nối Codex hoặc Claude Code và giữ nguyên bản nháp. Không cần sửa Docker hay biến môi trường.

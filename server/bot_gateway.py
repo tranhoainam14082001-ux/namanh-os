@@ -357,7 +357,9 @@ class HangLuot:
         # thức để lấy id nhóm, chặn nó thì chủ không còn cách nào khai nhóm cho bot.
         if self.precheck_fn and not text.startswith("/"):
             try:
-                chan = self.precheck_fn(text, meta or {})
+                # Chạy trong luồng riêng: precheck đọc file/cấu hình đồng bộ. Để trên vòng sự kiện thì
+                # mỗi lần đọc chậm làm đứng cả long-poll lẫn gửi tin (log ghi đứng 2-7 giây).
+                chan = await asyncio.to_thread(self.precheck_fn, text, meta or {})
             except Exception as e:
                 print(f"[bot precheck] {type(e).__name__}: {e}", file=sys.stderr)
                 chan = None
