@@ -6,6 +6,42 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.786.4] - 2026-12-23
+### Bảo mật
+- **Bot trả lời khách chỉ làm việc với tài liệu của cửa hàng và của đúng cuộc trò chuyện đó.** Trí nhớ, cộng sự, quy trình, việc và lịch hẹn của bạn, cùng file và ảnh khách khác gửi đều là của riêng bạn. Bot ở mức Toàn quyền giữ nguyên như cũ.
+- **Lời nhắc do khách nhờ bot đặt chỉ gồm tên, nội dung và giờ.** Nơi nhận, cuộc gọi, tin thoại và script là của riêng bạn chọn.
+- **Gói trong Kho cài đặt phải là mã đọc được.** Gói có kèm file đã biên dịch sẽ bị từ chối ngay ở bước xem trước, kèm tên file.
+- **Đăng nhập kết nối chỉ mở địa chỉ web.** Máy chủ kết nối đưa địa chỉ kiểu khác thì Javis báo lỗi thay vì mở.
+- **Nút trong thẻ chỉ bấm được ở câu trả lời của Javis.** Cùng thẻ đó nằm trong file, bản xem trước hay tin nhắn thì chỉ để đọc.
+- **Công cụ mở app trên máy chỉ dành cho chủ, và chỉ mở theo đường dẫn những loại file để xem** như tài liệu, ảnh, âm thanh, video, file nén.
+- **Script của `javis_code` chạy trong khung riêng chặt hơn**, đồng thời đọc được ngày tháng bằng `strptime`.
+### Sửa lỗi
+- **`JAVIS_RESET_2FA` và `JAVIS_REQUIRE_SETUP_CODE` có tác dụng khi cài bằng Docker Compose và Hostinger.** File compose cũ thì thêm dòng đó vào khối `environment`, xem trang Bảo mật và tài khoản.
+
+## [0.786.3] - 2026-12-22
+### Bảo mật
+- **Kênh Admin trên Slack, WhatsApp, Discord và Lark kiểm người gửi trước mọi thứ khác.** Người chưa được cho phép chỉ nhận mã ghép nối, dù họ gửi tin nhắn, lệnh hay file. Ai đã được phép thì dùng như cũ.
+- **Bot chăm khách và người phán xử nhóm chạy bằng Grok Build không dùng công cụ riêng của Grok nữa.** Bot vẫn trả lời bằng đúng model bạn chọn. Nếu model của bot cố dùng công cụ hai lần liền, bạn nhận thông báo kèm cách sửa.
+- **Bản xem trước file HTML chỉ lấy ảnh, kiểu chữ, kiểu dáng và mã của chính trang đó trong brain.** Trang người khác gửi vào mục inbox được xem không kèm file nào khác, trang nằm ngoài brain chỉ lấy file trong thư mục của nó.
+- **Mỗi cuộc trò chuyện chỉ dọn đúng thư mục của nó khi bị xoá.**
+- **Hướng dẫn cài bằng Docker nói đúng cách giữ quyền chủ.** Hãy đặt sẵn mật khẩu quản trị, hoặc tạo tài khoản ngay sau khi cài.
+
+## [0.786.2] - 2026-12-22
+### Sửa lỗi
+- **Bộ não trên 2.000 note không còn bị hiểu nhầm là đã đầy.** Trước đây đồ thị dừng đọc ở note thứ 2.000 nên ô chọn bộ não ghi "2000+" và dòng thống kê đứng mãi ở 2000. Giờ Javis đọc và đếm đủ mọi note, con số hiện ra là số thật.
+- **Note nằm sau mốc 2.000 không còn mất khỏi đồ thị cùng các liên kết của nó.** Khi bộ não có hơn 2.000 note, hình vẽ lấy 2.000 note nhiều liên kết nhất thay vì 2.000 note đầu theo thứ tự thư mục, và dòng thống kê ghi rõ, ví dụ "5025 Node · 14692 Link · đang vẽ 2000".
+
+## [0.786.1] - 2026-12-22
+### Sửa lỗi
+- **Công tắc Auto ở trang Cộng sự đổi ngay khi lưu xong.** Trước đây máy chủ đã lưu nhưng công tắc vẫn hiện trạng thái cũ, chờ tải lại cả danh sách mới đổi. Máy chủ chậm thì chờ vài giây, lượt tải lại hỏng thì công tắc đứng yên như chưa bấm.
+- **Lượt tải về trễ không còn đưa công tắc về trạng thái cũ.** Khi bấm Auto cho vài cộng sự liền nhau, một lượt tải danh sách cũ về sau có thể đè lên trạng thái mới hơn.
+- **Trình duyệt chặn câu hỏi xác nhận thì trang nói rõ.** Khi bật Auto mà trình duyệt không hiện hộp hỏi lại, trước đây không có gì xảy ra. Giờ có một dòng báo lý do và cách xử lý: tải lại trang rồi thử lại.
+
+## [0.786.0] - 2026-12-22
+### Thêm mới
+- **Mục Nhân viên có ổ khoá trong nhóm Hệ thống.** Bấm vào mở một trang giới thiệu ngắn: khi Javis Business chưa ra mắt thì có nút Báo tôi khi ra mắt, Javis báo một lần vào chuông khi Store có gói này; khi đã có thì nút Nâng cấp mở trang của gói. Chỉ chủ máy thấy mục này.
+- **Plugin mở khoá được một mục.** Plugin đi kèm Javis hoặc thuộc gói đã cài ghi `unlocks: staff` trong `menu` của `plugin.yaml`; mục của nó đứng đúng chỗ mục có ổ khoá, và ổ khoá biến mất.
+
 ## [0.785.0] - 2026-12-22
 ### Cải thiện
 - **Trang Link chia sẻ thành trang Chia sẻ, nằm trong nhóm Làm việc.** Mọi thứ đã chia cho người khác ở một chỗ. Mỗi dòng ghi chia cho ai (link công khai ghi "Ai có link") và thu hồi ngay trên dòng.

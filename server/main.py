@@ -143,6 +143,7 @@ import pack_vault     # 27/11/2026: an assistant a pack installs gets a model (A
 import cred_exchange   # đổi credential hộ user (vd App Password -> Google master token) khi đấu
 import ops_index_watch   # keeps every brain's Javis/index.md current, cheaply
 import plugins_host   # hệ PLUGIN: thư mục Python thả vào, tự thêm tool/hook cho mọi engine qua hub
+import locked_slots   # 2026-12-21: locked menu items for paid features, and their intro page state
 import web_security   # chống CSRF-to-localhost + DNS-rebinding cho web API cục bộ
 import security_log   # account security log: sign-ins, account changes, outside edits (2026-11-09)
 import session_sockets  # an open WebSocket ends with the sign-in session that opened it (2026-12-21)
@@ -508,7 +509,8 @@ async def _csrf_guard(request: Request, call_next):
         return JSONResponse({"error": d[1], "blocked": "web_security"}, status_code=d[0])
     # GET có tác dụng phụ (chạy workflow, duyệt node ghi): Origin không đủ, xem SIDE_EFFECT_GET.
     n = web_security.navigation_decision(duong_dan_router(request),
-                                         request.headers.get("sec-fetch-site"))
+                                         request.headers.get("sec-fetch-site"),
+                                         request.headers.get("sec-fetch-dest"))
     if n:
         return JSONResponse({"error": n[1], "blocked": "web_security"}, status_code=n[0])
     return await call_next(request)
@@ -6036,24 +6038,29 @@ def _grok_sub_stream(model, messages, reasoning="off", *, brain=None, tag="chat"
 _GROK_MEMBER_RULE = ("\n\n# === TOOLS IN THIS CHAT ===\nYou have no tools in this chat: no file, terminal, browser, "
                      "search or web tool. They are switched off here, and reaching for one ends the turn without an "
                      "answer. Answer from the conversation above.")
+# Added when the same turn is asked again after the tripwire stopped it (`_grok_bot_stream`).
+_GROK_AGAIN_RULE = ("\nYour last attempt reached for a tool and was thrown away. Do not call anything this time: write "
+                    "the answer as plain text.")
 
 
-async def _grok_member_stream(model, messages, reasoning="off", *, tag="member"):
-    """A turn of an account that is not the owner on Grok Build (2026-12-15), the `_api_stream` contract.
+async def _grok_member_stream(model, messages, reasoning="off", *, tag="member", again=False):
+    """A turn of an account that is not the owner on Grok Build (2026-12-15), the `_api_stream` contract. A customer
+    bot's turn takes it too (`_grok_bot_stream`). `again`: the turn is asked a second time, with a firmer rule.
 
     Grok Build has no way yet to hand it only the hub's tools that NAMANH has measured on the real CLI, so this turn
     runs the owner's chosen model with NO tools, held in three places: the read-only deny list (Write, Edit, Bash, and
     no approval flag at all on a build without `--deny`, `grok_cli.permission_no_tools`), an empty folder of its own
     as the working folder (no brain, no `.grok` config of a brain), and a tripwire: the first
     tool call of any kind stops the process and drops the turn's text, so nothing a native step read reaches the
-    answer. Not measured on a real CLI: whether Grok reports a native Read before it runs it, and whether it loads
-    MCP servers from the owner's ~/.grok config here (the tripwire stops those calls too). To check on a real install:
+    answer. The MCP servers of the owner's own ~/.grok config are named again in that folder as servers with no tools
+    (`grok_cli.mask_home_servers`). Not measured on a real CLI: whether Grok reports a native Read before it runs it, and
+    whether the folder's server stands over a home one (the tripwire stops those calls too). To check on a real install:
     as such an account, ask Grok to read a file of the server; the turn must end with no answer."""
     sys_txt, prompt = _claude_sub_tach(messages)
     g = grok_cli.GrokCLI(cwd=_agy_bot_cwd("grok-member:" + str(tag)), tag=tag, model=model or None,
-                         instructions=str(sys_txt or "") + _GROK_MEMBER_RULE)
-    g.mode = "suggest"
-    g.no_tools = True           # bypass only with the deny list; a build without --deny gets no approval flag at all
+                         instructions=str(sys_txt or "") + _GROK_MEMBER_RULE + (_GROK_AGAIN_RULE if again else ""))
+    grok_cli.text_only(g)       # bypass only with the deny list; a build without --deny gets no approval flag at all
+    await asyncio.to_thread(grok_cli.mask_home_servers, g.cwd)
     held, tripped = [], ""
     stream = _cli_sub_doc(g, _cli_do_sau_khac(g, grok_cli, reasoning, prompt), model)
     try:
@@ -6069,12 +6076,37 @@ async def _grok_member_stream(model, messages, reasoning="off", *, tag="member")
     finally:
         g.stop()                # tripped, stopped by the account, or done: never leave the process running
         await stream.aclose()
+    tripped = tripped or str(getattr(g, "tripped", "") or "")   # GrokCLI has a tripwire of its own (`no_tools`)
     if tripped:
-        print(f"[member chat] grok turn {tag}: reached for a tool ({tripped[:80]!r}), turn stopped", file=sys.stderr)
-        yield {"type": "error", "content": f"Grok Build reached for a tool ({tripped[:60]}); the turn was stopped."}
+        print(f"[grok no tools] turn {tag}: reached for a tool ({tripped[:80]!r}), turn stopped", file=sys.stderr)
+        yield {"type": "error", "content": grok_cli.tripped_error(tripped), "tripped": tripped}
         return
     for ev in held:
         yield ev
+
+
+async def _grok_bot_stream(model, messages, reasoning="off", *, tag="bot"):
+    """A customer bot's turn on Grok Build, the `_api_stream` contract: the person writing is a stranger, so the turn is
+    held like an account's (`_grok_member_stream`: no tools, an empty folder, a tripwire) and not run on the owner's
+    path. As on Antigravity (`_antigravity_bot_stream`), a turn the tripwire stopped is asked once more on the same
+    model with a firmer line; stopped again, the owner gets the notice and the customer nothing."""
+    tripped = ""
+    for again in (False, True):
+        tripped = ""
+        async for ev in _grok_member_stream(model, messages, reasoning, tag=tag, again=again):
+            if ev.get("tripped"):
+                tripped = str(ev["tripped"])
+            else:
+                yield ev
+        if not tripped:
+            return
+    yield {"type": "error", "content": localefmt.chu(
+        f"Grok Build dừng lượt này hai lần vì model cố dùng công cụ riêng của CLI ({tripped[:60]}), thứ bot không được "
+        "dùng. Khách chưa nhận câu trả lời nào. Ghi rõ trong vai trò của Agent là chỉ trả lời từ tài liệu, rồi nhắn "
+        "thử lại.",
+        f"Grok Build stopped this turn twice because the model reached for the CLI's own tools ({tripped[:60]}), which "
+        "the bot may not use. The customer got no answer. Say in the Agent's role to answer only from its documents, "
+        "then try again.")}
 
 
 # Appended to the instructions of a Grok Build turn of an account given its own tools (D8, engine_grants.py).
@@ -6376,6 +6408,10 @@ def _api_stream_goc(prov, key, model, messages, reasoning="off"):
             return _antigravity_bot_stream(model, messages, reasoning, **bot)
         return _antigravity_sub_stream(model, messages, reasoning)
     if prov == "grok-cli":
+        bot = _AGY_BOT_TURN.get()
+        if bot is not None:
+            # A customer bot's turn never takes the owner's path: Grok's own tools read files and the web there.
+            return _grok_bot_stream(model, messages, reasoning, tag=bot["tag"])
         return _grok_sub_stream(model, messages, reasoning)
     if prov == "anthropic-cli":
         # Gói Claude Code đi qua chính binary `claude`, KHÔNG tự dựng request tới
@@ -7741,7 +7777,11 @@ def _apply_grok_hub(cli, vault_root=None, mode="full", bot=False):
     Hình dạng entry lấy từ `grok_cli.hub_entry` chứ KHÔNG viết tay ở đây - Grok dùng khoá `url`,
     Gemini CLI dùng `httpUrl`, `agy` dùng `serverUrl`. Ba engine ba khoá khác nhau, và lần
     trước chép nhầm khoá giữa hai file là bộ não chạy mấy bản mà không có lấy một tool nào.
+
+    `bot`: a customer's words ride in this turn (Bàn với Agent, in the panel or continued in a chat). The hub then hides
+    the owner-only tools, and Grok's own web tools are refused as well, as on Claude Code (`_claude_read_only`).
     """
+    cli.extra_deny = grok_cli.WEB_DENY if bot else ()
     root = vault_root or getattr(cli, "cwd", None)
     if not root:
         return cli
@@ -7753,6 +7793,7 @@ def _apply_grok_hub(cli, vault_root=None, mode="full", bot=False):
         headers["X-Javis-Vault"] = mcp_hub.vault_header_value(root)
         if bot:   # a customer's words ride in this turn (Bàn với Agent): the hub drops OWNER_ONLY_TOOLS
             headers["X-Javis-Bot"] = "1"
+            headers[mcp_hub.DISCUSSION_HEADER] = "1"   # but the owner is the one talking
         hub = grok_cli.hub_entry(mcp_hub.hub_url(), headers)
     grok_cli.ghi_mcp_settings(root, hub)
     return cli
@@ -7784,6 +7825,7 @@ def _apply_antigravity_hub(cli, vault_root=None, mode="full", bot=False):
         headers["X-Javis-Vault"] = mcp_hub.vault_header_value(root)
         if bot:   # a customer's words ride in this turn (Bàn với Agent): the hub drops OWNER_ONLY_TOOLS
             headers["X-Javis-Bot"] = "1"
+            headers[mcp_hub.DISCUSSION_HEADER] = "1"   # but the owner is the one talking
         hub = antigravity_cli.hub_entry(mcp_hub.hub_url(), headers)
     # #2627: every agy process reads HOME. Only the owner may set its persistent defaults.
     cli.private_hub = mode != "full" or bot
@@ -15111,14 +15153,37 @@ def _csp_neu_chay_script(resp, media_type: str):
     return resp
 
 
-def raw_file_response(brain: str, path: str, dl: bool = False):
+def _page_asset_allowed(brain: str, page: str, f: Path) -> bool:
+    """Whether the preview of the HTML file `page` (html-preview.js) may take in the file `f`.
+
+    What the preview writes into a page, the page's own scripts can read and send anywhere, and the page may come from
+    someone else. So it only gets what a page is drawn with (images, media, fonts, css, js), inside the brain, never
+    from inbox/, memory/ or a dot folder (`_share_private_zone`); a page that sits in one of those gets nothing. A page
+    outside the brain (on a computer the file browser reaches the whole drive) only gets its own folder and below.
+    Judged here and not in the browser: only the resolved path tells which file a spelling, a short name or a link
+    leads to, and only the server always knows where the brain is."""
+    if f.suffix.lower() not in share_render.DUOI_TAI_NGUYEN + (".jsx", ".vtt"):
+        return False
+    try:
+        doc = _safe_serve_path(brain, page)
+        broot = Path(_brain_root(brain)).resolve()
+    except (ValueError, OSError):
+        return False
+    if broot in doc.parents:
+        return broot in f.parents and not (_share_private_zone(doc, broot) or _share_private_zone(f, broot))
+    return doc.parent in f.parents and not any(
+        s.startswith(".") or s.lower() in ("inbox", "memory") for s in f.parent.parts)
+
+
+def raw_file_response(brain: str, path: str, dl: bool = False, page: str = ""):
     """Lõi thuần của /files/raw (route handler KHÔNG được gọi nhau như hàm thường, xem
-    test_handler_khong_goi_truc_tiep). Trả file inline, hoặc ép tải khi dl=True."""
+    test_handler_khong_goi_truc_tiep). Trả file inline, hoặc ép tải khi dl=True.
+    `page`: the HTML file whose preview asks for this one; a file that page may not take in answers as missing."""
     try:
         f = _safe_serve_path(brain, path)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
-    if not f.is_file():
+    if not f.is_file() or (page and not _page_asset_allowed(brain, page, f)):
         return JSONResponse({"error": localefmt.chu("Không tìm thấy file", "File not found")}, status_code=404)
     if dl:
         return FileResponse(str(f), filename=f.name)   # ép tải (giữ tên, kể cả tên tiếng Việt)
@@ -15133,11 +15198,11 @@ def raw_file_response(brain: str, path: str, dl: bool = False):
 
 
 @app.get("/files/raw")
-async def files_raw(brain: str = Query("brain"), path: str = Query(...), dl: int = Query(0)):
+async def files_raw(brain: str = Query("brain"), path: str = Query(...), dl: int = Query(0), page: str = Query("")):
     """Phục vụ file THÔ để XEM INLINE trong trình duyệt: ảnh hiện trong <img>, pdf mở thẳng trên
     tab, mọi file khác có URL tĩnh để mở/tải. Khác /files/download (luôn ép tải về): mặc định
     inline; truyền dl=1 để ép tải. Cùng rào chống traversal (_safe_serve_path)."""
-    return raw_file_response(brain, path, dl=bool(dl))
+    return raw_file_response(brain, path, dl=bool(dl), page=page)
 
 
 _LOCAL_OPEN_MSG = {
@@ -25839,6 +25904,8 @@ async def _member_message(principal, payload, reply) -> None:
                                       bool(row))
     if why:
         return await refuse(sid_in, why)
+    if not row:
+        sid_in = member_chat.new_chat_id(sid_in)
     if cmid and row and await asyncio.to_thread(store.message_by_client_id, sid_in, cmid):
         return await reply({"type": "chat_ack", "session_id": sid_in, "client_msg_id": cmid, "dup": True,
                             "running": sid_in in _MEMBER_RUNNING})
@@ -25900,7 +25967,27 @@ async def ui_plugin_menu(request: Request):
         items = [it for it in items
                  if plugins_host.http_cong_khai(it["path"], "GET")
                  or (who.known and access.allowed(who, access.PLUGIN, kind="route", method="GET", path=it["path"]))]
-    return {"items": items}
+        # Locked items (locked_slots.py) are the owner's only: an account never sees one.
+        return {"items": items, "locked": []}
+    # 2026-12-21: the slots no loaded plugin unlocks, with the state of their intro page (Store cache, no network).
+    locked = await asyncio.to_thread(locked_slots.locked, items)
+    return {"items": items, "locked": locked}
+
+
+@app.post("/ui/locked-slots/notify")
+async def ui_locked_slot_notify(request: Request):
+    """"Tell me when it is out" on a locked item's page (locked_slots.py): remembered in the owner's settings; the Store
+    update check rings the bell once the pack is listed. Owner only (route_access.json)."""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    slot = str((body or {}).get("slot") or "") if isinstance(body, dict) else ""
+    if not locked_slots.known(slot):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Không có mục này.", "No such item.")},
+                            status_code=400)
+    await asyncio.to_thread(locked_slots.set_notify, slot, True)
+    return {"ok": True, "slot": slot, "notify": True}
 
 
 def _member_brains_sync(user_id) -> dict:
@@ -33352,6 +33439,8 @@ async def _tg_answer(text, meta=None, progress=None, channel="telegram", bot=Non
         # shows them under the bot's assistant instead of Javis Core.
         # A plain string, so a hook reading the turn (a shallow copy) cannot edit it for the next reader.
         _luot["bot_id"] = str(bot["id"])
+        # Full access is the owner's own channel by choice; every lower level is held to bot_paths (2026-12-22).
+        _luot["bot_full"] = str(bot.get("muc_quyen") or "").strip().lower() == "full"
         if isinstance(bot.get("_bot_agent"), dict):
             # 2026-12-04: the partner picked for this chat in the inbox. The doc tools list THAT partner's documents.
             _luot["bot_partner"] = str((bot.get("agent") or {}).get("slug") or "")

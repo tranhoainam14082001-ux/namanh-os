@@ -8,6 +8,42 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.786.4] - 2026-12-23
+### Security
+- **A bot that answers customers works only with the shop's documents and those of that conversation.** Memory, partners, workflows, your own tasks and appointments, and the files and pictures other customers sent stay yours. A bot at Full access is unchanged.
+- **A reminder a customer asks a bot to set is a name, a text and a time.** Who receives it, a call, a voice note and scripts are yours to choose.
+- **A pack in the Store must be readable code.** One that carries compiled files is refused at the preview, with the file's name.
+- **Signing in to a connection opens web addresses only.** If the server gives any other kind, Javis shows an error instead of opening it.
+- **Buttons in a card work only in an answer from Javis.** The same card in a file, a preview or a message is there to read.
+- **The tools that open apps on the computer are the owner's only, and open by path only files made for viewing**, such as documents, pictures, sound, video and archives.
+- **`javis_code` scripts run in a tighter sandbox**, and can now read dates with `strptime`.
+### Fixed
+- **`JAVIS_RESET_2FA` and `JAVIS_REQUIRE_SETUP_CODE` work on Docker Compose and Hostinger installs.** With an older compose file, add the line to the `environment` block, see Security and accounts.
+
+## [0.786.3] - 2026-12-22
+### Security
+- **The Admin channels on Slack, WhatsApp, Discord and Lark check the sender before anything else.** Someone not allowed yet only gets a pairing code, whether they send a message, a command or a file. People already allowed notice no change.
+- **Customer bots and the group judge on Grok Build no longer use Grok's own tools.** The bot still answers on the model you picked. If a bot's model reaches for a tool twice in a row, you get a notice with what to change.
+- **The HTML preview only takes in the page's own images, fonts, styles and scripts from the brain.** A page someone sent into inbox is shown without any other file, and a page outside the brain only takes in files from its own folder.
+- **Deleting a chat only clears that chat's own folder.**
+- **The Docker install notes now say how to keep the owner account yours.** Set the admin password in advance, or create the account right after installing.
+
+## [0.786.2] - 2026-12-22
+### Fixed
+- **A brain with more than 2,000 notes no longer looks full.** The graph used to stop reading at note 2,000, so the brain picker said "2000+" and the statistics line stayed at 2000. Javis now reads and counts every note, and the numbers shown are the real ones.
+- **Notes past the 2,000 mark no longer drop off the graph with their links.** When a brain has more than 2,000 notes, the picture takes the 2,000 best-connected notes instead of the first 2,000 in folder order, and the statistics line says so, for example "5025 Nodes · 14692 Links · drawing 2000".
+
+## [0.786.1] - 2026-12-22
+### Fixed
+- **The Auto switch on the Partners page changes as soon as it is saved.** The server had saved it, but the switch kept showing the old state until the whole list was read again. On a slow server that took seconds, and when that read failed the switch stayed put as if nothing had been pressed.
+- **A late list read no longer puts a switch back to its old state.** When Auto was switched for several partners in a row, an older read of the list arriving last could overwrite the newer state.
+- **The page says so when the browser blocks the confirmation question.** Turning Auto on did nothing at all when the browser did not show the question. A line now gives the reason and the way out: reload the page and try again.
+
+## [0.786.0] - 2026-12-22
+### Added
+- **A locked Staff item in the System group.** It opens a short intro page: before Javis Business is out, a Tell me when it is out button, and Javis rings the bell once when the Store lists it; after that, an Upgrade button opens the pack's page. Only the owner sees this item.
+- **A plugin can unlock an item.** A plugin that ships with Javis or comes in an installed pack writes `unlocks: staff` in the `menu` of its `plugin.yaml`; its item takes the locked item's place and the lock is gone.
+
 ## [0.785.0] - 2026-12-22
 ### Improved
 - **The Share links page is now the Sharing page, in the Work group.** Everything shared with other people sits in one place. Each row says whom it is shared with (a public link says "Anyone with the link") and can be revoked right there.

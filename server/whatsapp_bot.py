@@ -522,6 +522,8 @@ class WhatsAppBot(HangLuot):
             await self._send(client, chat, localefmt.chu(
                 "Bạn không có quyền dùng bot NAMANH này.", "You are not allowed to use this NAMANH bot."))
             return
+        if await self._refused(client, chat, meta):
+            return
         text = await self._message_text(client, msg, chat)
         if not text:
             return
