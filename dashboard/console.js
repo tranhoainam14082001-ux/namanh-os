@@ -311,6 +311,8 @@
   }
   let _pluginMenuP = null;
   function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu()); }
+  // A pack just installed from the Store (the paid sign-in checklist, 2026-12-22) brings its menu item in at once.
+  if (typeof window !== "undefined") window.JavisReloadPluginMenu = () => { if (!isMember()) loadPluginMenu(); };
   async function _loadPluginMenu() {
     const L = window.JavisRailLayout;
     if (!L) return;
@@ -394,7 +396,12 @@
       el.innerHTML = '<div class="plugin-gone">' + esc(window.t("rail.plugin_gone")) + "</div>";
       return;
     }
-    el.innerHTML = '<iframe class="plugin-frame" src="' + esc(item.path) + '" title="' + esc(item.label) + '"></iframe>';
+    // A bell notice may name a part of the page (2026-12-22, ctx.notify_owner): its #fragment, once.
+    const want = window.JavisExtHash && window.JavisExtHash.id === id ? String(window.JavisExtHash.hash || "") : "";
+    window.JavisExtHash = null;
+    // The frame always loads the item's own page; only a fragment is added, and only to a path that has none.
+    const frag = /^#[^\s"'<>]{0,300}$/.test(want) && String(item.path || "").indexOf("#") < 0 ? want : "";
+    el.innerHTML = '<iframe class="plugin-frame" src="' + esc(item.path) + esc(frag) + '" title="' + esc(item.label) + '"></iframe>';
     const frame = el.querySelector("iframe");
     const passTheme = () => {
       try {
@@ -441,6 +448,16 @@
     window.JavisLockedPage.render(el, item, {
       back: () => Alpine.store("nav").go(_pagePrev && _pagePrev !== id && _pagePrev !== OWNER_ONLY_PAGE ? _pagePrev : "chat"),
       packs: () => Alpine.store("nav").go("packs"),
+      // A paid pack's own Store card, found by its id in the search box, with a way back to this page.
+      store: (pack, label) => {
+        const open = () => { if (window.JavisPacks && window.JavisPacks.moKho) window.JavisPacks.moKho("all", id, label || id, pack); };
+        if (window.JavisNapCham && !window.JavisPacks) window.JavisNapCham.goi("packs", open); else open();
+      },
+      // "I have bought it": the purchase email sign-in of that pack, right over this page.
+      signin: (pack) => {
+        const open = () => { if (window.JavisPacks && window.JavisPacks.signInPack) window.JavisPacks.signInPack(pack); };
+        if (window.JavisNapCham && !window.JavisPacks) window.JavisNapCham.goi("packs", open); else open();
+      },
     });
   }
   let _pagePrev = "";
@@ -622,6 +639,16 @@
   function deepLinkConv(hash) {
     const m = /^#ht=([1-9][0-9]{0,11})$/.exec(String(hash == null ? "" : hash));
     return m ? parseInt(m[1], 10) : 0;
+  }
+  // `#license-code=` (a paid pack's activation code) and `#license-handoff=` (the shop's one-time way back after a
+  // purchase), both 2026-12-22, out of the address bar: replaceState rewrites only the current history entry and fires
+  // no hashchange, so nothing loops. The browser's own list of visited addresses may still hold the full address; that
+  // is outside what a page can clear. Only ever called for a licence fragment.
+  const LICENSE_FRAGMENT = /(?:^#|[#&])license-(?:code|handoff)=/;
+  function dropLicenseFragment() {
+    try {
+      if (LICENSE_FRAGMENT.test(location.hash || "")) history.replaceState(null, "", location.pathname + location.search);
+    } catch (e) {}
   }
   // conversations.js loads lazily: go to its page, wait (up to ~15 s) until it is there, then open the chat.
   async function openConvLink(id) {
@@ -6510,6 +6537,25 @@
       const h = location.hash || "";
       if (h === deepHashDone) return;
       deepHashDone = h;
+      // 2026-12-22: the shop's "back to NAMANH" button after a purchase, `#license-code=JB-...` or
+      // `#license-handoff=<nonce>` (also after `#p=packs`). The fragment leaves the address bar first, for everyone and
+      // before any module loads; then the Store asks the owner before it saves a code or trades the nonce for one.
+      // A member's tab only drops it.
+      if (/(?:^#|[#&])license-(?:code|handoff)=/.test(h)) {
+        dropLicenseFragment();
+        if (isMember()) return;
+        try {
+          Alpine.store("nav").go("packs");
+          const handoff = /(?:^#|[#&])license-handoff=/.test(h);
+          const accept = () => {
+            const P = window.JavisPacks;
+            if (P && handoff && P.acceptHandoffLink) P.acceptHandoffLink(h);
+            else if (P && !handoff && P.acceptLicenseLink) P.acceptLicenseLink(h);
+          };
+          if (window.JavisNapCham && !window.JavisPacks) window.JavisNapCham.goi("packs", accept); else accept();
+        } catch (e) {}
+        return;
+      }
       // #open= goes through openVaultPath, NOT openFilesAt: an editable file opens straight in the editor, exactly like
       // a plain click on the link (before 0.30.2 the two paths gave two different results).
       try {
