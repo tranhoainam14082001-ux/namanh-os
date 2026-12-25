@@ -6,6 +6,36 @@ Lịch sử phiên bản Javis OS. Bản mới nhất ở trên cùng. Xem ngay 
 
 Định dạng: mỗi phiên bản là một khối `## [x.y.z] - ngày`, bên dưới nhóm thay đổi theo `### Thêm mới / Sửa lỗi / Cải thiện / Bảo mật`.
 
+## [0.795.7] - 2026-12-25
+### Sửa lỗi
+- **Bot chạy Antigravity bớt im lặng vì lỗi `read_file`.** Vai trò dặn đọc file thì bot được chỉ rõ công cụ của Javis cần dùng. Model mở file trong thư mục trống của nó, hay mở mô tả công cụ Javis của chính bot, thì lượt vẫn chạy tiếp. Bot vẫn không đọc được file nào ngoài quyền.
+- **Thông báo lỗi chỉ đúng chỗ cần sửa** với bot có công cụ, thay vì khuyên chỉ trả lời từ tài liệu.
+
+## [0.795.6] - 2026-12-25
+### Sửa lỗi
+- **Việc nền trên Antigravity không còn kết thúc trắng tay.** Khi một bước không được phép làm lượt dừng giữa chừng, Javis nhắc lại một lần để làm nốt. Vẫn không xong thì báo rõ bước nào bị chặn.
+- **Máy chủ không còn treo cứng khi mở tiến trình con** trên Linux và Mac, và `agy` không tự thay chính nó giữa lúc đang dùng.
+- **Cập nhật Codex và Antigravity kiểm luôn bản vừa cài.** Bản mới không chạy được thì Javis cài lại hoặc trả bản cũ về, và nói đúng lỗi. Codex cài bằng npm trên Mac chip Apple cập nhật được.
+- **Lịch được dặn im lặng thì im lặng thật**, việc đã xong không bị chặn nhầm vì chữ "chưa đạt" nói về dữ liệu, và nhờ Javis báo cho một cộng sự từ khung chat đã chạy.
+
+## [0.795.5] - 2026-12-25
+### Cải thiện
+- **Kho bộ cài Docker chỉ giữ 10 bản gần nhất.** Máy cài theo `latest` cập nhật như cũ. Ai cần đúng một bản cũ hơn thì lấy ở `ghcr.io/blogminhquy/javis-os:<số bản>`.
+
+## [0.795.4] - 2026-12-25
+### Sửa lỗi
+- **Cộng sự không còn mất quyền đọc cài đặt giữa chừng.** Từ bản 0.791.0, trên bản Docker và một số máy Linux, mỗi lần Javis
+
+## [0.795.3] - 2026-12-25
+### Sửa lỗi
+- **Việc tự động chăm khách chạy lại.** Từ bản 0.791.0, việc định kỳ nào dùng script đọc hội thoại khách thì dừng với lỗi "unable to open database file". Giờ script đọc được hội thoại của bộ não mình như trước, không phải sửa gì. Hội thoại của bộ não khác vẫn kín.
+
+## [0.795.2] - 2026-12-25
+### Sửa lỗi
+- Người được cấp quyền dùng cộng sự, quy trình nay thấy mục **Cộng sự** ngay trong menu bên trái, không phải tìm trong trang Tài khoản nữa.
+- Sửa lỗi bấm **Trò chuyện** hoặc **Xoá** ở cộng sự thì báo chưa làm được. Cuộc chat mở ra mang tên cộng sự.
+- Khi được nâng cấp hoặc thêm quyền lúc đang mở Javis, menu tự cập nhật, không cần tải lại trang.
+
 ## [0.795.1] - 2026-12-24
 ### Thêm mới
 - **Nhân viên có nút Đăng xuất.** Nút nằm ngay dưới ảnh đại diện ở trang Tài khoản.

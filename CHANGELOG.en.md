@@ -8,6 +8,36 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.795.7] - 2026-12-25
+### Fixed
+- **Bots on Antigravity go silent less often over `read_file`.** When the role says to read a file, the bot is told which Javis tool to use. If the model opens a file in its own empty folder, or the description of the bot's own Javis tools, the turn goes on. The bot still cannot read any file beyond its access.
+- **The error notice points to the right fix** for a bot that has tools, instead of advising it to answer only from documents.
+
+## [0.795.6] - 2026-12-25
+### Fixed
+- **Background jobs on Antigravity no longer end empty.** When a step that is not allowed stops the turn, Javis asks once more so the job gets finished. If it still fails, you see which step was refused.
+- **The server no longer freezes when it starts a child process** on Linux and Mac, and `agy` no longer replaces itself while it is in use.
+- **Codex and Antigravity updates check the copy they just installed.** One that cannot run is installed again or replaced by the old copy, with the real error shown. Codex installed with npm on Apple Silicon updates again.
+- **A schedule told to stay silent stays silent**, a finished job is no longer blocked because its data is "not good enough", and asking Javis in chat to notify an assistant works.
+
+## [0.795.5] - 2026-12-25
+### Improved
+- **git.javisos.com keeps the ten newest Docker images.** Installs that follow `latest` update as before. For one exact older version, use `ghcr.io/blogminhquy/javis-os:<version>`.
+
+## [0.795.4] - 2026-12-25
+### Fixed
+- **A coworker no longer loses the settings in the middle of its work.** Since 0.791.0, on the Docker image and some Linux
+
+## [0.795.3] - 2026-12-25
+### Fixed
+- **Automatic customer follow-up runs again.** Since 0.791.0, a scheduled job whose script reads customer chats stopped with "unable to open database file". Such a script now reads its own brain's chats as before, with nothing to change. The chats of other brains stay closed.
+
+## [0.795.2] - 2026-12-25
+### Fixed
+- People allowed to use partners and workflows now have a **Partners** item in the left menu, instead of a card on the Account page.
+- Fixed: **Chat** and **Delete** on a partner failed for staff and managers. The chat that opens now carries the partner's name.
+- When someone's role or rights change while Javis is open, the menu updates without a reload.
+
 ## [0.795.1] - 2026-12-24
 ### Added
 - **Staff accounts have a Log out button.** It sits right under the profile picture on the Account page.

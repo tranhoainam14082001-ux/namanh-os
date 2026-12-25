@@ -530,10 +530,21 @@ brain cần mở, và chỉ được đọc. Luật và cách chặn nằm ở `
 - **Kho gom nội dung mọi brain** cũng đóng: mọi file `.db`, `.sqlite3` nằm thẳng trong thư mục trạng thái, cộng các tên trong
   `_STORES` (bản git, thùng rác brain...). Thêm kho kiểu khác thì khai vào `_STORES`. Thứ engine phải đọc hay ghi thì để
   trong một thư mục con có sẵn trước khi tiến trình mở.
+- **Script của brain đọc hội thoại khách** (`server/brain_inbox.py`, 2026-12-24): kho `customer_conversations.sqlite3` vẫn đóng,
+  mỗi brain có một bản chỉ gồm hội thoại của mình ở `brain-inbox/<mã>/`. `server/brain_lib/` nằm đầu `PYTHONPATH` của tiến
+  trình sau tường, đổi `sqlite3.connect(<kho>)` sang bản đó sau khi hỏi `POST /hub/inbox-copy` cho mới. Thêm bảng mà script
+  cần đọc thì khai vào `_TABLES`, và bảng đó phải có trigger ghi vào `inbox_changes`. Chatbot dưới mức Toàn quyền không có bản nào.
+  Kênh nào của brain nào là do ba file trong `owner_files()` nói, nên tiến trình sau tường chỉ được đọc ba file đó. Thêm nguồn
+  khác vào `channel_accounts.brain_owners` thì khai thêm ở đây.
 - **Điều chủ quyết nằm ngoài brain**, ở `brain-wall/brains.json` trong thư mục trạng thái: ô cho đọc chung (route của chủ,
   `POST /brains/share`) và brain chính của từng brain như Javis thấy lần đầu. Đừng dời vào `Javis/brain.json`: việc của brain
   ghi được file đó qua lệnh máy, nên khoá `parent` sửa tay ở đó không mở thêm gì (`parent_ok`). Mã của Javis đổi `parent`
   thì gọi `accept_parent`; xoá brain thì gọi `forget`.
+- **File Javis lưu lại trong lúc cộng sự đang chạy** (`server/steady_file.py`, 2026-12-25). Tường mở từng file nằm thẳng trong
+  thư mục trạng thái theo chính file đó (inode), nên thay file bằng `os.replace` là lượt đang chạy mất quyền đọc tới hết lượt.
+  File nào script của cộng sự cần đọc thì khai vào `brain_wall._STEADY` và lưu qua `steady_file.publish` (`config` và
+  `json_store.save` đã gọi sẵn), trả False thì mới tự thay file. Tiến trình sau tường chỉ được đọc các file này. Đừng khai file
+  gom nội dung của nhiều brain: file đó phải đóng.
 - Kết nối (MCP, tài khoản) vẫn dùng chung cho mọi brain, không thuộc luật này.
 
 ## Chat của tài khoản không phải chủ (từ 2026-12-15)
@@ -944,7 +955,11 @@ plugin, hay plugin không khai loại câu hỏi mới, thì mọi thứ như tr
 - Route member: `GET /me/agents`, `POST /me/agents/delete` (cần `delete`), `GET /me/channel-bots`,
   `POST /me/channel-bots/{bot_id}`. Bot sửa được khi mọi tài khoản kênh của bot được `manage`; chỉ các trường
   `channel_holder.MEMBER_FIELDS`, gửi trường khác là bị từ chối cả gói; đổi cộng sự trả lời còn phải được `use` cộng
-  sự đó. Trang Tài khoản của người đó có hai thẻ: Cộng sự và Kênh bạn phụ trách (`dashboard/member-agents.js`).
+  sự đó. Người đó có trang Cộng sự riêng trong menu (id `workspace`, hiện
+  khi `GET /me/agents?brain=*`, gồm mọi brain được mở, có mục, `console.js loadMemberPages`) và thẻ Kênh bạn phụ trách ở trang Tài khoản
+  (`dashboard/member-agents.js`). Mỗi mục của `brain=*` mang
+  `brain_path` (thư mục brain), gửi nguyên lại cho route; đừng gửi `brain_ui` (giá trị ô chọn brain, `path:<thư mục>`
+  hoặc `brain`), route của member hiểu sai hoặc từ chối.
 - Plugin gọi được: `ctx.register_channel_holder(fn)` (`fn(id) -> id tài khoản | ""`, chỉ tính khi plugin là nhà cấp
   quyền và đã khai `channel_account`; người giữ phải còn mở và còn thấy hội thoại kênh đó), `ctx.channel_accounts()`
   (`[{id, name, channel}]`), `ctx.register_page_slot(slot, script)` (script `.js` dưới `/ext/<slug>/` của chính plugin;
@@ -1211,3 +1226,12 @@ GitHub Actions không còn là chốt bắt buộc: bản mới được kiểm 
    token OIDC như workflow image nhưng chỉ được ghi các khoá dự phòng. File nén theo tag ghi một lần rồi không bao giờ
    thay, vì npm nhớ byte của bản đã cài. Muốn chạy tay từ máy cloud:
    `JAVIS_PUSH_TOKEN_FILE=<file khoá> python tools/mirror/sync_r2.py` (thêm `--dry-run` để chỉ xem).
+9. Kho image tự dọn (từ 2026-12-25). Bước cuối của **Publish image** gọi `tools/image/cleanup.py --keep 10`: `git.javisos.com` giữ
+   10 số bản cao nhất cùng `latest`, bản cũ hơn bị gỡ. Bản cũ vẫn còn đủ ở `ghcr.io/blogminhquy/javis-os`.
+   - Luật xoá nằm ở `tools/image/registry_cleanup.mjs`, chạy trong Worker `javisos-registry` (phần còn lại của Worker đó chỉ có
+     trên Cloudflare). Sửa file này xong phải triển khai lại Worker kèm nó thì luật mới mới có hiệu lực. Worker chưa có phần
+     dọn thì bước này chỉ ghi một dòng rồi bỏ qua.
+   - Một file chỉ bị xoá khi không còn manifest nào của BẤT KỲ kho image nào nhắc tới nó, và nó đã đủ một ngày tuổi: lúc đang đẩy
+     bản mới, file lên trước, manifest và tag lên sau, nên file vừa lên trông như không ai dùng.
+   - Dọn lỗi không làm đỏ lượt phát hành; bản sau dọn tiếp phần còn sót.
+   - Xem trước từ máy cloud: `JAVIS_PUSH_TOKEN_FILE=<file khoá> python tools/image/cleanup.py --keep 10 --dry-run`.

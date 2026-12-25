@@ -7,11 +7,14 @@ NAMANH KHÔNG gọi Anthropic API trực tiếp. Mọi reasoning + tool calling 
 """
 # Before ANY startup work: a second copy on a port another Javis already serves must not run startup at all
 # (2026-11-19, see port_guard.py). Does nothing when main is imported by tests.
+import loop_guard   # never on uvloop: its fork can freeze the server for good (issue #2680)
+loop_guard.keep_asyncio()
 import port_guard
 port_guard.claim_port()
 import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ người dùng
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
+import brain_inbox   # the customer chats of one brain, for its scripts (2026-12-24)
 import brain_wall   # the brains are closed to each other for coworkers and background work (2026-12-23)
 import brain_order   # thứ tự brain trong bảng chọn: chủ tự sắp, còn lại theo tên hiển thị (0.431.0)
 import sub_brain     # bộ não con: một brain lồng dưới bộ não chính, đọc được bộ não chính (F1, 2026-12-16)
@@ -412,7 +415,8 @@ _AUTH_PUBLIC_EXACT = ("/", "/favicon.ico", "/health", "/auth/status", "/auth/log
                       "/domain/auto", "/domain/whoami",
                       # /hub/mcp: Claude CLI/Codex gọi bằng Bearer hub_token riêng (không có cookie).
                       # /connect/oauth/callback: browser redirect từ provider OAuth về.
-                      "/hub/mcp", "/connect/oauth/callback", "/callback",
+                      # /hub/inbox-copy: a script of a coworker, with the same token (brain_inbox.py).
+                      "/hub/mcp", "/hub/inbox-copy", "/connect/oauth/callback", "/callback",
                       # /whatsapp/webhook: Meta calls it with no cookie. GET is the setup
                       # handshake (verify token), POST must carry a valid X-Hub-Signature-256
                       # under a known app secret, checked in the route itself.
@@ -5930,12 +5934,30 @@ def _agy_bot_hub_entry(brain, muc_quyen, bearer=None):
     return antigravity_cli.hub_entry(mcp_hub.hub_url(), headers)
 
 
-def _agy_bot_rule(tools: bool, again: bool) -> str:
-    """Appended to a bot's instructions on Antigravity: the CLI's own tools are off and reaching for one ends the turn."""
+def _agy_bot_again(step: str, level=None) -> str:
+    """Put after the customer's message when the turn is asked again (2026-12-25): a long role pushes the rule in the
+    instructions far from the end, so the second try repeats it last, with the tool the model reached for."""
+    instead = (f" If you need a file, call {_agy_bot_file_tool(level)} of the NAMANH MCP server instead." if level
+               else " Write the answer as plain text now, without any tool.")
+    return (f"\n\n[System note, not from the customer: your previous attempt called \"{str(step)[:60]}\", which is "
+            f"switched off here, so it was stopped.{instead}]")
+
+
+def _agy_bot_file_tool(level) -> str:
+    return "javis_docs_read" if level == "read_docs" else "javis_read_file"
+
+
+def _agy_bot_rule(tools: bool, again: bool, level=None) -> str:
+    """Appended to a bot's instructions on Antigravity: the CLI's own tools are off and reaching for one ends the turn.
+    `level`: the bot's access level, which decides the hub tool that opens a file its role names."""
     head = ("Your previous attempt at this message reached for a tool you do not have here, so it was stopped and the "
             "customer got nothing. " if again else "")
-    have = ("The only tools you may call are the ones of the NAMANH MCP server (its name starts with javis)."
-            if tools else "You have no tools in this chat.")
+    have = ("The only tools you may call are the ones of the NAMANH MCP server (its name starts with javis). Where the "
+            "role above tells you to read or check a file, that means its "
+            f"{_agy_bot_file_tool(level)} tool with the path as written there, never read_file or view_file. "
+            "(Opening the saved description of one of that server's tools is allowed.)"
+            if tools else "You have no tools in this chat. Where the role above tells you to open a file, answer from "
+            "what is already in this prompt.")
     return ("\n\n# === TOOLS IN THIS CHAT ===\n" + head + "You are answering a customer. Do not use any file, "
             "terminal, browser, search or web tool of your own: they are switched off here, and reaching for one "
             "ends the turn without an answer. " + have + " Answer from the documents and the conversation above.")
@@ -5957,9 +5979,19 @@ _ENGINE_REVOKED_NOTE = ("This engine's own tools were taken away from this accou
 _AGY_TRIP_HEAD = ("Antigravity CLI dừng lượt này", "Antigravity CLI stopped this turn")
 
 
-def _agy_bot_tripped_notice(step: str, twice: bool = True) -> str:
+def _agy_bot_tripped_notice(step: str, twice: bool = True, level=None) -> str:
     """The owner's line when a bot turn on Antigravity reached for the CLI's own tools: on both tries, or on the only
-    one when the bot's own tools had already run (asking again would run them twice)."""
+    one when the bot's own tools had already run (asking again would run them twice). `level`: the access level of a
+    bot that has tools; its owner is told to name NAMANH's file tool, not to limit the bot to its documents."""
+    if level:
+        tool = _agy_bot_file_tool(level)
+        return localefmt.chu(
+            f"{_AGY_TRIP_HEAD[0]}{' hai lần' if twice else ''} vì model cố dùng công cụ riêng của CLI ({step[:60]}) "
+            f"thay vì công cụ của NAMANH. Khách chưa nhận câu trả lời nào, hãy trả lời tay tin này. Nếu còn gặp lại, "
+            f"tìm trong vai trò của Agent chỗ dặn đọc file và ghi rõ: đọc bằng {tool}.",
+            f"{_AGY_TRIP_HEAD[1]}{' twice' if twice else ''} because the model reached for the CLI's own tools "
+            f"({step[:60]}) instead of NAMANH's. The customer got no answer, so reply to this one by hand. If it comes "
+            f"back, find where the Agent's role says to read a file and write: read it with {tool}.")
     if twice:
         return localefmt.chu(
             f"{_AGY_TRIP_HEAD[0]} hai lần vì model cố dùng công cụ riêng của CLI ({step[:60]}), thứ bot không được "
@@ -6059,15 +6091,17 @@ async def _antigravity_bot_stream(model, messages, reasoning="off", *, brain=Non
             yield ev
         return
     tripped = ""
+    level = muc_quyen if hub is not None else None
     for again in (False, True):
+        question = prompt + _agy_bot_again(tripped, level) if again else prompt
         g = antigravity_cli.AntigravityCLI(cwd=_agy_bot_cwd(tag), tag=tag, model=model or None,
-                                           instructions=str(sys_txt or "") + _agy_bot_rule(hub is not None, again))
+                                           instructions=str(sys_txt or "") + _agy_bot_rule(hub is not None, again, level))
         g.mode = "suggest"
         g.bot_turn = True
         g.hub_entry = hub
         held = []
         ran_tool = False
-        async for ev in _cli_sub_doc(g, _cli_do_sau_khac(g, antigravity_cli, reasoning, prompt), model,
+        async for ev in _cli_sub_doc(g, _cli_do_sau_khac(g, antigravity_cli, reasoning, question), model,
                                      rotate_agy=True):
             if ev.get("type") in ("tool_call", "usage", "meta"):
                 ran_tool = ran_tool or ev.get("type") == "tool_call"
@@ -6084,9 +6118,9 @@ async def _antigravity_bot_stream(model, messages, reasoning="off", *, brain=Non
                 yield ev
             return
         if ran_tool:
-            yield {"type": "error", "content": _agy_bot_tripped_notice(tripped, twice=False)}
+            yield {"type": "error", "content": _agy_bot_tripped_notice(tripped, twice=False, level=level)}
             return
-    yield {"type": "error", "content": _agy_bot_tripped_notice(tripped)}
+    yield {"type": "error", "content": _agy_bot_tripped_notice(tripped, level=level)}
 
 
 def _grok_sub_stream(model, messages, reasoning="off", *, brain=None, tag="chat",
@@ -9802,6 +9836,29 @@ async def hub_mcp(request: Request):
     if not _direct_local_request(request):
         return JSONResponse({"error": "forbidden", "detail": "the hub only answers this machine"}, status_code=403)
     return await mcp_hub.handle_http(request)
+
+
+@app.post("/hub/inbox-copy")
+async def hub_inbox_copy(request: Request):
+    """Body {"brain": <folder>}: bring that brain's own copy of the customer inbox up to date and say where it is
+    (brain_inbox.py). Asked by scripts of a coworker or a background job. The answer is a path and nothing of the inbox:
+    the wall between brains decides who can open it. Same two locks as the hub: this machine, and the hub's token."""
+    if not _direct_local_request(request):
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    if not secrets.compare_digest(request.headers.get("authorization") or "", f"Bearer {mcp_hub.hub_token()}"):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    try:
+        folder = str((await request.json()).get("brain") or "")
+    except Exception:  # noqa: BLE001 - not JSON, or not an object
+        folder = ""
+    try:
+        if not folder or os.path.realpath(folder) not in await asyncio.to_thread(brain_inbox.brains):
+            return JSONResponse({"error": "no such brain"}, status_code=404)
+        path = await asyncio.to_thread(brain_inbox.refresh, folder)
+    except Exception as e:  # noqa: BLE001 - the script says why it stopped
+        print(f"[brain inbox] {type(e).__name__}: {e}", file=sys.stderr)
+        return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=500)
+    return {"ok": True, "copy": str(path)}
 
 
 @app.get("/connect/catalog")
@@ -22426,6 +22483,7 @@ async def _start_scheduler():
                 # không tự dựng một vòng riêng: nó chỉ là một lần quét thư mục, mà mỗi vòng
                 # nền thêm vào là thêm một thứ có thể chạy lệch nhau lúc gỡ lỗi.
                 try:
+                    await asyncio.to_thread(brain_inbox.prune)
                     n_rac = await asyncio.to_thread(purge.gc_trash)
                     if n_rac:
                         print(f"[purge gc] dọn {n_rac} thư mục quá {purge.TRASH_DAYS} ngày")
@@ -26711,6 +26769,13 @@ def _member_not_found() -> JSONResponse:
         "This chat is not in your account.")}, status_code=404)
 
 
+def _member_no_item() -> JSONResponse:
+    """A partner or workflow that is gone, or that the account may not use (or delete) any more: one answer for both."""
+    return JSONResponse({"ok": False, "error": localefmt.chu(
+        "Mục này không còn, hoặc bạn không còn quyền với nó. Cần thì nhờ chủ máy cấp lại.",
+        "This item is gone, or you no longer have access to it. Ask the owner if you need it.")}, status_code=404)
+
+
 def _member_chat_row(user_id, session_id):
     """The stored chat when it belongs to exactly this account, else None (never says whose it is)."""
     sid = str(session_id or "").strip()[:64]
@@ -26802,34 +26867,72 @@ async def me_sessions_new(request: Request):
             lambda: account_agents.agent_file(root, agent, uid) is not None
             and account_agents.allowed_in(uid, account_agents.AGENT, account_agents.USE, root, agent))
         if not ok:
-            return _member_not_found()
+            return _member_no_item()
     channel = f"{workflow_chat.MEMBER_AGENT_PREFIX}{agent}" if agent else "web"
 
     def _make():
         store = get_store()
         key = _brain_key(root)
-        if not agent:
-            page = store.user_sessions_page(uid, brain=[key], limit=20)
-            for s in page["sessions"]:
-                if (not s.get("msg_count") and s["id"] not in _MEMBER_RUNNING
-                        and not workflow_chat.persona_cua_phien(s)):
-                    return s["id"], True
-        return store.create_session(brain=key, engine="", channel=channel, user_id=uid), False
+        # A partner's chat carries the partner's name, so the page says who it is with before the first message.
+        name = account_agents.display_name(root, agent, uid) if agent else None
+        page = store.user_sessions_page(uid, brain=[key], limit=20)
+        for s in page["sessions"]:
+            if (not s.get("msg_count") and s["id"] not in _MEMBER_RUNNING
+                    and (s.get("channel") == channel if agent else not workflow_chat.persona_cua_phien(s))):
+                if name and s.get("title") != name:
+                    store.rename(s["id"], name)
+                return s["id"], True
+        return store.create_session(brain=key, engine="", channel=channel, user_id=uid, title=name), False
 
     sid, reused = await asyncio.to_thread(_make)
     view = await asyncio.to_thread(_member_brain_view, uid, _brain_key(root))
     return {"ok": True, "id": sid, "reused": reused, **view}
 
 
+def _member_all_items(uid, first=False) -> dict:
+    """The partners and workflows of every brain the account may open (GET /me/agents?brain=*), its own brain first.
+    An item a Sub Brain reads from a main brain is one item, listed once: where the account made it or has a draft of
+    it, else in its own Sub Brain, else in the first brain that shows it. `first`: stop at the first brain with one."""
+    asker = account_agents.Asker(uid)
+    best, order = {}, []    # (list, folder the item comes from, slug) -> (rank, row)
+    for b in _member_brains_sync(uid)["brains"]:
+        root, why = _member_brain(uid, "brain" if b.get("is_default") else b.get("path"))
+        if why:
+            continue
+        key = _brain_key(root)
+        if _member_brain(uid, key)[1]:
+            continue    # a link to a folder the account may not name: its Chat and Delete would be refused
+        name = _member_brain_view(uid, key)["brain_name"]
+        got = account_agents.items(uid, root, asker=asker)
+        for part in ("agents", "workflows"):
+            for it in got[part]:
+                parent = (account_agents.inherited_from(root, part[:-1], it["slug"], uid) if it["inherited"] else None)
+                at = (part, _brain_key(str(parent)) if parent is not None else key,
+                      account_agents._nfc(it["slug"]))    # a file synced from a Mac is decomposed, a draft never
+                rank = 0 if it["mine"] or it["pending"] else 1 if b.get("own") else 2
+                if at not in best:
+                    order.append(at)
+                if at not in best or rank < best[at][0]:
+                    best[at] = (rank, {**it, "brain_path": key, "brain_name": name})
+        if first and best:
+            break
+    return {part: [best[at][1] for at in order if at[0] == part] for part in ("agents", "workflows")}
+
+
 @app.get("/me/agents")
-def me_agents(request: Request, brain: str = Query("")):
+def me_agents(request: Request, brain: str = Query(""), first: bool = Query(False)):
     """The partners and workflows of one brain the signed-in account may use (the agent question "use",
     account_agents.py, 2026-12-22): {"brain", "brain_ui", "agents": [{slug, name, role, edit, delete}], "workflows":
-    [...]}. `brain` left out: its own default. A brain it may not open answers 403; the owner gets 400."""
+    [...]}. `brain` left out: its own default. A brain it may not open answers 403; the owner gets 400.
+    `brain=*` (2026-12-24, the Partners page): every brain it may open, each item with its own `brain_path`
+    (the folder its routes take back) and `brain_name` (`_member_all_items`). `first=1`, the menu: only whether there is
+    any."""
     who, refusal = _member_only(request)
     if refusal is not None:
         return refusal
     uid = who.user_id
+    if brain == "*":
+        return {"ok": True, **_member_all_items(uid, first)}
     want = str(brain or "").strip()[:400] or _member_default_brain(uid)
     root, why = _member_brain(uid, want)
     if why:
@@ -26852,13 +26955,13 @@ async def me_agents_delete(request: Request):
     want = str(body.get("brain") or "").strip()[:400] or await asyncio.to_thread(_member_default_brain, uid)
     root, why = await asyncio.to_thread(_member_brain, uid, want)
     if why:
-        return _member_not_found()
+        return _member_no_item()
     code = await asyncio.to_thread(account_agents.delete_item, uid, root, str(body.get("what") or ""),
                                    str(body.get("slug") or ""))
     if code == "bad_request":
         return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
     if code:
-        return _member_not_found()
+        return _member_no_item()
     return {"ok": True}
 
 
@@ -29209,7 +29312,12 @@ async def _chat_socket(ws):
             # the Partners-page assistant of this chat ("" elsewhere), host-resolved, for javis_schedule. An
             # extra key like the chatbot turn's `bot_id`: turn_context.py is pinned by the native profile evidence.
             _luot_turn["assistant"] = _session_assistant(conv_sid, brain, store.get_session)
-            _luot_turn["notice_request"] = request_text(user_text)
+            # Before `bind`, like every key above. Most callers pass no `user_text` (#2728): the message itself is then the
+            # person's own words, except in a turn Javis opened with a text of its own.
+            from turn_origin import SELF_STARTED_TURN
+            _luot_turn["notice_request"] = request_text(
+                user_text if user_text is not None or SELF_STARTED_TURN.get()
+                else nghe_sua.split_ui_context(user_message)[1])
             _luot_token = turn_context.bind(_luot_turn)
             # Ghi vào sổ lượt đang chạy để tool giao việc biết kết quả phải về khung chat này
             # khi model quên truyền chat_id (luot_dang_chay.py, 0.64.49). Kèm id tin và lời người
